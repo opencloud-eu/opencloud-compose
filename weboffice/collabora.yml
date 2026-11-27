@@ -28,8 +28,9 @@ services:
       # base URL for the font files; must match the remote_font_config.url
       # configured for collabora
       COLLABORATION_FONT_BASE_URL: "https://${OC_DOMAIN:-cloud.opencloud.test}:${COLLABORATION_FONT_PORT:-7443}/collaboration/fonts"
-      # enable the office-settings app that provides the font management UI
-      WEB_UI_CORE_APPS: "files,search,text-editor,pdf-viewer,external,admin-settings,epub-reader,preview,app-store,rclone-crypt,office-settings"
+      # enable the office-settings app that provides the font management UI;
+      # can be overridden via WEB_UI_CORE_APPS in the .env file
+      WEB_UI_CORE_APPS: "${WEB_UI_CORE_APPS:-files,search,text-editor,pdf-viewer,external,admin-settings,epub-reader,preview,app-store,rclone-crypt,office-settings}"
 
   # One-shot service that generates the WOPI proof key on first start and
   # keeps it in a named volume, like the proofKeyGeneration feature of the
@@ -76,7 +77,7 @@ services:
         --o:net.frame_ancestors=${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
         --o:net.lok_allow.host[14]=${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
         --o:home_mode.enable=${COLLABORA_HOME_MODE:-false}
-        --o:remote_font_config.url=https://${OC_DOMAIN:-cloud.opencloud.test}:${COLLABORATION_FONT_PORT:-7443}/collaboration/fonts/
+        --o:remote_font_config.url=https://${OC_DOMAIN:-cloud.opencloud.test}:${COLLABORATION_FONT_PORT:-7443}/collaboration/fonts
       username: ${COLLABORA_ADMIN_USER:-admin}
       password: ${COLLABORA_ADMIN_PASSWORD:-admin}
     cap_add:
