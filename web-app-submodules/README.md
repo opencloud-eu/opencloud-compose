@@ -210,10 +210,10 @@ External apps built with `@opencloud-eu/extension-sdk` 7.0.x can pull in Module 
 
 `Shared module '@opencloud-eu/web-client' must be provided by host`
 
-Pin standalone submodules to an extension-sdk that keeps the host runtime 2.3.1 - **7.1.2** or
-**8.1.0** (the `web-extensions` lockfile, for OpenCloud 8.x; it still ships Module Federation
-runtime 2.3.1). The build script rejects `remoteEntry*.mjs` files that use the 2.4.x
-`__mf_module_cache__` pattern.
+Pin standalone submodules to the extension-sdk that matches the web version bundled with the
+server - **8.3.0** for OpenCloud 9.2 (web v8.3.0, the `web-extensions` lockfile; it still ships
+Module Federation runtime 2.3.1). The build script rejects `remoteEntry*.mjs` files that use the
+2.4.x `__mf_module_cache__` pattern.
 
 ## web-extensions apps
 

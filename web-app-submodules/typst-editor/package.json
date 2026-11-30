@@ -31,10 +31,10 @@
     "vue": "^3.5.13"
   },
   "devDependencies": {
-    "@opencloud-eu/extension-sdk": "8.1.0",
+    "@opencloud-eu/extension-sdk": "8.3.0",
     "@opencloud-eu/tsconfig": "^7.0.0",
-    "@opencloud-eu/web-client": "8.1.0",
-    "@opencloud-eu/web-pkg": "8.1.0",
+    "@opencloud-eu/web-client": "8.3.0",
+    "@opencloud-eu/web-pkg": "8.3.0",
     "@vitejs/plugin-vue": "^6.0.8",
     "playwright-core": "^1.62.1",
     "typescript": "^6.0.3",
