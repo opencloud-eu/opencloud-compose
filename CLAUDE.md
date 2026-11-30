@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Hinweise für Claude
 
 ## Projekt
