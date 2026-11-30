@@ -15,6 +15,7 @@ OpenCloud Compose offers a modular approach to deploying OpenCloud with several 
 - **Euro Office** integration for document editing
 - **Keycloak and LDAP** integration for centralized identity management
 - **Full text search** with Apache Tika for content extraction and metadata analysis
+- **HEIC, HEIF and AVIF previews** with imagor
 - **Monitoring** with metrics endpoints for observability and performance monitoring
 - **Radicale** integration for Calendar and Contacts
 - **ClamAV** antivirus scanning with ClamAV
@@ -188,12 +189,44 @@ This setup includes:
 - Support for documents, PDFs, images, and other file types
 
 **Tika Image Variant:**
-By default, OpenCloud Compose uses `apache/tika:latest` which provides:
+By default, OpenCloud Compose uses the base variant of `apache/tika` which provides:
 - Smaller image size (~300MB vs ~1.2GB for the full variant)
 - Faster container startup and deployment
 - Core text extraction functionality for common document formats (PDF, Office docs, text files, etc.)
 
-The base variant is recommended for most use cases. If you need advanced features like specialized OCR processing or specific image format support, you can override the image by setting `TIKA_IMAGE=apache/tika:latest-full` in your `.env` file.
+The base variant is recommended for most use cases. If you need advanced features like specialized OCR processing or specific image format support, you can switch to the full variant by setting `TIKA_DOCKER_VARIANT=full` in your `.env` file.
+
+### Thumbnails
+
+The thumbnails service of OpenCloud runs in its own `thumbnails` container, started from the same image as `opencloud`. Decoding untrusted images is a classic attack surface, so it happens in a container without access to the config, the secrets or the data of OpenCloud: a read-only filesystem, no capabilities and only the internal `thumbnails-net` network, which has no route to the outside. The service has no authentication, so never publish its port or route to it through the reverse proxy.
+
+The webdav service posts the source images to `http://thumbnails:9186`. The additional container needs about 50 MB of RAM.
+
+### With imagor Previews
+
+The OpenCloud image ships no libheif on purpose, so a heic, heif or avif is refused with `406 unreadable image`. imagor reads those formats. Enable it using either method:
+
+> **Version Requirement**: This setup needs OpenCloud 9.0.0 or newer and Docker Compose 2.24.4 or newer, which understands the `!override` tag.
+
+Using `-f` flags:
+```bash
+docker compose -f docker-compose.yml -f thumbnails/imagor.yml -f traefik/opencloud.yml up -d
+```
+
+Or by setting in `.env`:
+```
+COMPOSE_FILE=docker-compose.yml:thumbnails/imagor.yml:traefik/opencloud.yml
+```
+
+This setup includes:
+- imagor as the preview generator OpenCloud posts source images to, replacing the `thumbnails` container, which is scaled to 0
+- Previews for heic, heif and avif files, including image sequences, in the file list and the preview app
+- imagor on an internal network without a route to the outside, with a read-only filesystem and no capabilities
+
+Set `THUMBNAILS_ADDITIONAL_SOURCE_TYPES` in `.env` to announce previews for further formats imagor reads.
+
+**ImageMagick Variant:**
+libvips does not read PSD, XCF, BMP and some legacy formats. The `ghcr.io/cshum/imagor-magick` image adds ImageMagick for those. It is slower, needs more memory and widens the attack surface, so imagor recommends the standard image for most setups. To use it anyway, set `IMAGOR_DOCKER_IMAGE=ghcr.io/cshum/imagor-magick` in your `.env` file and add the mime types to `THUMBNAILS_ADDITIONAL_SOURCE_TYPES`.
 
 ### With the Yjs Server
 
@@ -412,7 +445,7 @@ Key variables:
 | `COMPOSE_FILE`                | Colon-separated list of compose files to use          | (commented out)              |
 | `OC_DOMAIN`                   | OpenCloud domain                                      | cloud.opencloud.test         |
 | `INITIAL_ADMIN_PASSWORD `     | OpenCloud password for the admin user                 | (no value)                   |
-| `OC_DOCKER_TAG`               | OpenCloud image tag                                   | latest                       |
+| `OC_DOCKER_TAG`               | OpenCloud image tag                                   | (pinned version)             |
 | `OC_CONFIG_DIR`               | Config directory path                                 | (Docker volume)              |
 | `OC_DATA_DIR`                 | Data directory path                                   | (Docker volume)              |
 | `INSECURE`                    | Skip certificate validation                           | true                         |
@@ -420,8 +453,12 @@ Key variables:
 | `EURO_OFFICE_DOMAIN`          | Euro Office document server domain                    | euro-office.opencloud.test   |
 | `EURO_OFFICE_JWT_SECRET`      | JWT secret for Euro Office (change for production!)   | changeme                     |
 | `EURO_OFFICE_DOCKER_IMAGE`    | Euro Office Docker image                              | ghcr.io/euro-office/documentserver |
-| `EURO_OFFICE_DOCKER_TAG`      | Euro Office Docker tag                                | latest                       |
-| `TIKA_IMAGE`                  | Apache Tika image tag                                 | apache/tika:slim             |
+| `EURO_OFFICE_DOCKER_TAG`      | Euro Office Docker tag                                | (pinned digest)              |
+| `TIKA_DOCKER_IMAGE`           | Apache Tika Docker image                              | apache/tika                  |
+| `TIKA_DOCKER_TAG`             | Apache Tika Docker tag                                | (pinned version)             |
+| `TIKA_DOCKER_VARIANT`         | Apache Tika image variant, `full` for the full image  | (base variant)               |
+| `IMAGOR_DOCKER_IMAGE`         | imagor Docker image                                   | shumc/imagor                 |
+| `IMAGOR_DOCKER_TAG`           | imagor Docker tag                                     | (pinned version)             |
 | `KEYCLOAK_DOMAIN`             | Keycloak domain                                       | keycloak.opencloud.test      |
 | `KEYCLOAK_ADMIN`              | Keycloak admin username                               | kcadmin                      |
 | `KEYCLOAK_ADMIN_PASSWORD`     | Keycloak admin password                               | admin                        |
@@ -477,6 +514,7 @@ This repository uses a modular approach with multiple compose files:
 - `weboffice/` - Web office integrations (Collabora Online)
 - `storage/` - Storage backend configurations (decomposeds3)
 - `search/` - Search and content analysis services (Apache Tika)
+- `thumbnails/` - Preview generator (imagor)
 - `monitoring/` - Monitoring and metrics configurations
 - `idm/` - Identity management configurations (Keycloak & LDAP)
 - `traefik/` - Traefik reverse proxy configurations

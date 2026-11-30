@@ -1,13 +1,13 @@
 ---
 services:
   opencloud:
-    # renovate: depName=opencloudeu/opencloud-rolling
-    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-8.1.0}
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.2.0}
     # changelog: https://github.com/opencloud-eu/opencloud/tree/main/changelog
     # release notes: https://docs.opencloud.eu/opencloud_release_notes.html
     user: ${OC_CONTAINER_UID_GID:-1000:1000}
     networks:
       opencloud-net:
+      thumbnails-net:
     entrypoint:
       - /bin/sh
     # run opencloud init to initialize a configuration file with random secrets
@@ -54,8 +54,21 @@ services:
       OC_PASSWORD_POLICY_MIN_UPPERCASE_CHARACTERS: "${OC_PASSWORD_POLICY_MIN_UPPERCASE_CHARACTERS:-1}"
       OC_PASSWORD_POLICY_MIN_DIGITS: "${OC_PASSWORD_POLICY_MIN_DIGITS:-1}"
       OC_PASSWORD_POLICY_MIN_SPECIAL_CHARACTERS: "${OC_PASSWORD_POLICY_MIN_SPECIAL_CHARACTERS:-1}"
+      # guest links
+      OC_ENABLE_GUEST_LINKS: "${OC_ENABLE_GUEST_LINKS:-false}"
       # default language for services/WebUI; defaults to English, language code (ISO 639-1, e.g. de, en, fr)
       OC_DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE}
+      # Opencloud sets a maximum size for GRPC requests. Having a large amount of file per directory 
+      # can exceed these limits resulting in internal server errors and log messages like:
+      #
+      # grpc: received message larger than max (X vs. 10240000)
+      #
+      # with X being a number larger than 10240000. You can set a custom limit, for example 20480000.
+      # Keep in mind that doubling the GRPC_MAX_RECEIVED_MESSAGE_SIZE limit may also double your peak RAM usage.
+      OC_GRPC_MAX_RECEIVED_MESSAGE_SIZE:
+      # thumbnails are made by the thumbnails container below, webdav posts the images there
+      OC_EXCLUDE_RUN_SERVICES: thumbnails
+      WEBDAV_THUMBNAILS_GENERATOR_URL: http://thumbnails:9186
     volumes:
       - ./config/opencloud/csp.yaml:/etc/opencloud/csp.yaml
       - ./config/opencloud/apps.yaml:/etc/opencloud/apps.yaml
@@ -64,6 +77,45 @@ services:
       - ${OC_CONFIG_DIR:-opencloud-config}:/etc/opencloud
       - ${OC_DATA_DIR:-opencloud-data}:/var/lib/opencloud
       - ${OC_APPS_DIR:-./config/opencloud/apps}:/var/lib/opencloud/web/assets/apps
+    depends_on:
+      thumbnails:
+        condition: service_healthy
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  # The built-in thumbnails service runs in its own container, so decoding untrusted
+  # images happens without access to the config, the secrets or the data of OpenCloud.
+  # It has no authentication, so it is only reachable on the internal thumbnails-net.
+  # Do NOT publish a port or expose it via the reverse proxy.
+  thumbnails:
+    # same image as opencloud, keep both tags in sync
+    # renovate: depName=opencloudeu/opencloud-rolling
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.1.0}
+    user: ${OC_CONTAINER_UID_GID:-1000:1000}
+    command: ["thumbnails", "server"]
+    environment:
+      THUMBNAILS_HTTP_ADDR: 0.0.0.0:9186
+      # webdav finds the service by WEBDAV_THUMBNAILS_GENERATOR_URL, there is no nats to register with
+      MICRO_REGISTRY: memory
+      OC_LOG_LEVEL: ${LOG_LEVEL:-info}
+      OC_LOG_COLOR: "${LOG_PRETTY:-false}"
+      OC_LOG_PRETTY: "${LOG_PRETTY:-false}"
+    networks:
+      thumbnails-net:
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "opencloud", "thumbnails", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
     logging:
       driver: ${LOG_DRIVER:-local}
     restart: always
@@ -74,3 +126,5 @@ volumes:
 
 networks:
   opencloud-net:
+  thumbnails-net:
+    internal: true
