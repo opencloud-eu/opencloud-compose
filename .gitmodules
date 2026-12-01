@@ -27,3 +27,6 @@
 	path = web-app-submodules/flowberry
 	url = git@github.com:protronic/flowberry.git
 	branch = main
+[submodule "web-app-submodules/web-app-typst"]
+	path = web-app-submodules/web-app-typst
+	url = git@github.com:protronic/web-app-typst.git

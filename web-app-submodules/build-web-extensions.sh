@@ -42,8 +42,8 @@ STANDALONE_PNPM_SUBMODULES=(
   "web-calendar|opencloud-web-calendar"
   "blockberry-editor|blockberry-editor|dist/web"
   "pdf-annotator|pdf-annotator|dist/web"
-  "typst-editor|typst-editor|dist/web"
-  "typst-wysiwyg|typst-wysiwyg|dist/web"
+  "typst-editor|web-app-typst/typst-editor|dist/web"
+  "typst-wysiwyg|web-app-typst/typst-wysiwyg|dist/web"
   "flowberry|flowberry|dist/web"
   "emlviewer|emlviewer|dist/web"
 )
@@ -61,8 +61,8 @@ APPS_DIR="${APPS_DIR/#\~/$HOME}"
 # Resolved on the host and handed into the containerised builds: the pnpm
 # container only mounts the app directory, so git metadata is unavailable
 # there (consumed by *-info.ts for about dialogs). The dirty check is limited
-# to the app directory, so in-tree apps (typst-editor) stay clean when
-# something else in the repository changed, e.g. the runner's dist-apps/.
+# to the app directory, so a repository with several apps (web-app-typst)
+# reports one app clean when only another one changed.
 resolve_git_commit() {
   local dir="$1"
   local current="${2:-}"
@@ -83,7 +83,7 @@ resolve_git_commit() {
 
 PDFA_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/pdf-annotator" "${PDFA_GIT_COMMIT:-}")"
 BB_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/blockberry-editor" "${BB_GIT_COMMIT:-}")"
-TYPST_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/typst-editor" "${TYPST_GIT_COMMIT:-}")"
+TYPST_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/web-app-typst/typst-editor" "${TYPST_GIT_COMMIT:-}")"
 EMLVIEWER_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/emlviewer" "${EMLVIEWER_GIT_COMMIT:-}")"
 FLOWBERRY_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/flowberry" "${FLOWBERRY_GIT_COMMIT:-}")"
 
@@ -109,8 +109,8 @@ Standalone submodule repos (aliases in parentheses):
   web-calendar (opencloud-web-calendar, calendar)
   blockberry-editor (blockberry)
   pdf-annotator
-  typst-editor (in-tree, no submodule)
-  typst-wysiwyg (in-tree, no submodule; vendored ortic/typst-wysiwyg)
+  typst-editor (web-app-typst)
+  typst-wysiwyg (web-app-typst; vendored ortic/typst-wysiwyg)
   flowberry — private submodule (protronic/flowberry)
   emlviewer (eml-viewer, eml) — .eml e-mail preview
   mdpresentation-viewer (presentation-viewer, web-app-presentation-viewer)
