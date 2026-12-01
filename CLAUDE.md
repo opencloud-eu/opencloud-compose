@@ -15,8 +15,8 @@ Volltextsuche, Radicale, Yjs, Monitoring, ClamAV) plus eigene Web-Extensions.
   `.env.demo-server.example`, wenn sie dort gebraucht werden).
 - `web-app-submodules/`: eigene Web-Extensions als Git-Submodule, dazu
   `build-web-extensions.sh` und `deploy-built-apps.sh` (siehe README dort).
-  Alle Apps haben eigene Repositories (`typst-editor` und `typst-wysiwyg` gemeinsam
-  in `web-app-typst`): Änderungen daran gehören dorthin; hier nur
+  Alle Apps haben eigene Repositories (`typst-editor` liegt in `web-app-typst`):
+  Änderungen daran gehören dorthin; hier nur
   den Submodul-Stand anheben, wenn das Issue es verlangt. `flowberry` ist privat und
   im CI nicht ausgecheckt.
 - Code, Kommentare und Doku sind englisch wie upstream; Issues und PRs auf Deutsch.

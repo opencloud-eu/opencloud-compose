@@ -43,7 +43,6 @@ STANDALONE_PNPM_SUBMODULES=(
   "blockberry-editor|blockberry-editor|dist/web"
   "pdf-annotator|pdf-annotator|dist/web"
   "typst-editor|web-app-typst/typst-editor|dist/web"
-  "typst-wysiwyg|web-app-typst/typst-wysiwyg|dist/web"
   "flowberry|flowberry|dist/web"
   "emlviewer|emlviewer|dist/web"
 )
@@ -59,10 +58,10 @@ APPS_DIR="${OC_APPS_DIR:-${ROOT_DIR}/config/opencloud/apps}"
 APPS_DIR="${APPS_DIR/#\~/$HOME}"
 
 # Resolved on the host and handed into the containerised builds: the pnpm
-# container only mounts the app directory, so git metadata is unavailable
-# there (consumed by *-info.ts for about dialogs). The dirty check is limited
-# to the app directory, so a repository with several apps (web-app-typst)
-# reports one app clean when only another one changed.
+# container only mounts the app's repository, so the git metadata of a
+# submodule is unavailable there (consumed by *-info.ts for about dialogs).
+# The dirty check is limited to the app directory, so changes elsewhere in
+# its repository (web-app-typst: examples/) do not mark the build dirty.
 resolve_git_commit() {
   local dir="$1"
   local current="${2:-}"
@@ -110,7 +109,6 @@ Standalone submodule repos (aliases in parentheses):
   blockberry-editor (blockberry)
   pdf-annotator
   typst-editor (web-app-typst)
-  typst-wysiwyg (web-app-typst; vendored ortic/typst-wysiwyg)
   flowberry — private submodule (protronic/flowberry)
   emlviewer (eml-viewer, eml) — .eml e-mail preview
   mdpresentation-viewer (presentation-viewer, web-app-presentation-viewer)
@@ -316,9 +314,14 @@ add_app_from_input() {
   add_resolved_app "${resolved_app}"
 }
 
+# mount_dir: what the build container gets to see. An app in a subfolder of its
+# repository (web-app-typst/typst-editor) may bundle files next to its folder (the
+# template in examples/), so the repository is mounted and the app folder is the workdir.
 run_pnpm_build() {
   local source_dir="$1"
   local install_flags="${2:---frozen-lockfile}"
+  local mount_dir="${3:-${source_dir}}"
+  local work_dir="/work${source_dir#"${mount_dir}"}"
 
   if [[ "${NATIVE}" == true ]]; then
     (
@@ -340,8 +343,8 @@ run_pnpm_build() {
     -e TYPST_GIT_COMMIT="${TYPST_GIT_COMMIT}" \
     -e EMLVIEWER_GIT_COMMIT="${EMLVIEWER_GIT_COMMIT}" \
     -e FLOWBERRY_GIT_COMMIT="${FLOWBERRY_GIT_COMMIT}" \
-    -v "${source_dir}:/work" \
-    -w /work \
+    -v "${mount_dir}:/work" \
+    -w "${work_dir}" \
     "${PNPM_IMAGE}" \
     bash -c "pnpm runtime set node ${NODE_VERSION} -g && pnpm install ${install_flags} && pnpm build"
 }
@@ -439,7 +442,8 @@ build_standalone_pnpm_app() {
   else
     echo "Building standalone extension ${deploy_name} in ${PNPM_IMAGE} container..."
   fi
-  run_pnpm_build "${source_dir}"
+  # The first path component is the submodule; for most apps that is the app itself.
+  run_pnpm_build "${source_dir}" --frozen-lockfile "${SUBMODULES_DIR}/${relative_dir%%/*}"
   verify_mf_remote_entry "${deploy_name}" "${dist_dir}"
 }
 

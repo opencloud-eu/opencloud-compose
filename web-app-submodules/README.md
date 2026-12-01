@@ -12,7 +12,6 @@ opencloud-web-calendar/dist              →   OC_APPS_DIR/web-calendar/
 blockberry-editor/dist/web               →   OC_APPS_DIR/blockberry-editor/
 pdf-annotator/dist/web                   →   OC_APPS_DIR/pdf-annotator/
 web-app-typst/typst-editor/dist/web      →   OC_APPS_DIR/typst-editor/
-web-app-typst/typst-wysiwyg/dist/web     →   OC_APPS_DIR/typst-wysiwyg/
 flowberry/dist/web                       →   OC_APPS_DIR/flowberry/
 emlviewer/dist/web                       →   OC_APPS_DIR/emlviewer/
 web-app-presentation-viewer/dist/mdpresentation-viewer/   →   OC_APPS_DIR/mdpresentation-viewer/
@@ -30,20 +29,14 @@ external, prebuilt (e.g. from a CI runner)                 →   OC_APPS_DIR/<na
   views PDFs with pdf.js, offers the pdf.js annotation tools (highlight, free text, ink, stamp)
   and saves the annotated PDF back to OpenCloud through the regular file interface instead of a
   browser download
-- **`typst-editor`** and **`typst-wysiwyg`** come from one submodule,
-  [protronic/web-app-typst](https://github.com/protronic/web-app-typst) (one folder per app).
-  `typst-editor` edits Typst documents (`.typ`) with CodeMirror and an in-browser typst.ts WASM
-  compiler for the live preview, bundles the DejaVu fonts (no CDN access needed) and saves
-  through the regular OpenCloud file interface.
-  Typst highlighting and completion ([codemirror-lang-typst](https://github.com/kxxt/codemirror-lang-typst),
-  Lezer, no WASM), compiler errors marked in the source; files the document references
-  (`#import`, `#include`, images, data) are read from the same space on demand
-- **`typst-wysiwyg`** embeds a vendored copy of
-  [ortic/typst-wysiwyg](https://github.com/ortic/typst-wysiwyg) (MIT) - a block-based,
-  Word-style WYSIWYG editor for `.typ` files - in an iframe wired to the OpenCloud file
-  interface via postMessage. Registered as an additional "Öffnen mit" entry for `.typ`
-  (the typst-editor keeps priority); see `web-app-typst/typst-wysiwyg/app/UPSTREAM.md` for the
-  local patches
+- **`typst-editor`** comes from the submodule
+  [protronic/web-app-typst](https://github.com/protronic/web-app-typst), where it lives in the
+  folder `typst-editor/` next to `examples/`. It edits Typst documents (`.typ`) with CodeMirror
+  and an in-browser typst.ts WASM compiler for the live preview, bundles its fonts (no CDN
+  access needed) and saves through the regular OpenCloud file interface. Its main purpose is
+  work instructions with photos: pictures from the folder `bilder/` next to the document, a
+  shared template and building blocks for steps, notes and test tables. The build bundles the
+  template from `examples/`, so the containerised build mounts the whole submodule
 - **`flowberry`** ([protronic/flowberry](https://github.com/protronic/flowberry), private) is a
   flowchart (PAP) editor for simple PLC sequences built on [Vue Flow](https://vueflow.dev)
   (`.flowberry`, JSON). It shows the generated Berry script live in a side panel (or a separate
