@@ -5,6 +5,8 @@ Claude Agent SDK im ausgecheckten Repo arbeiten. Modelle kommen aus der Umgebung
   - AGENT_MODEL     Hauptagent (plant, verteilt, fuehrt zusammen), z. B. claude-fable-5-2
   - SUBAGENT_MODEL       Modell der parallelen "worker"-Subagenten (anspruchsvolle Teilaufgaben)
   - FAST_SUBAGENT_MODEL  optional: Modell der "worker-fast"-Subagenten (einfache Teilaufgaben)
+  - SUBAGENT_EFFORT, FAST_SUBAGENT_EFFORT  optional: Denkstufe der Worker (z. B. max fuer DeepSeek);
+                         leer = Standard der CLI
   - Mistral-Varianten laufen ueber ANTHROPIC_BASE_URL (lokaler LiteLLM-Proxy)
 Committen, Pushen und Kommentieren uebernimmt der Workflow, nicht der Agent.
 Ergebnis: $RUNNER_TEMP/agent_result.md (Zusammenfassung) und agent_status (success|partial|error).
@@ -103,6 +105,7 @@ async def run() -> int:
         tools=["Read", "Edit", "Write", "Glob", "Grep", "Bash"],
         model=os.environ.get("SUBAGENT_MODEL") or "inherit",
         maxTurns=int(os.environ.get("SUBAGENT_MAX_TURNS", "200")),
+        effort=os.environ.get("SUBAGENT_EFFORT") or None,
     )
     agents = {"worker": worker}
     fast_model = os.environ.get("FAST_SUBAGENT_MODEL")
@@ -117,6 +120,7 @@ async def run() -> int:
             tools=worker.tools,
             model=fast_model,
             maxTurns=int(os.environ.get("SUBAGENT_MAX_TURNS", "200")),
+            effort=os.environ.get("FAST_SUBAGENT_EFFORT") or None,
         )
     options = ClaudeAgentOptions(
         # "Agent" (frueher "Task") erlaubt dem Hauptagenten, Subagenten zu starten.

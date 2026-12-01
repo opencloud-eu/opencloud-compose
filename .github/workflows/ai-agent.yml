@@ -69,6 +69,12 @@ jobs:
           { echo "VARIANT=$v"; echo "BACKEND=$b"; echo "AGENT_MODEL=$main"; echo "MAIN_UPSTREAM=$up"
             echo "WORKER_UPSTREAM=$wup"; echo "FAST_UPSTREAM=$fup"; echo "SUBAGENT_MODEL=$sm"; echo "FAST_SUBAGENT_MODEL=$fsm"
             echo "MAX_TURNS=$t"; echo "SUBAGENT_MAX_TURNS=200"; echo "AGENT_NAME=$n"; echo "AGENT_MAIL=$mail"; } >> "$GITHUB_ENV"
+          # DeepSeek-Worker denken auf der hoechsten Stufe "max" (DeepSeek: low/high/max, ohne Angabe high);
+          # die uebrigen Worker behalten den Standard der CLI.
+          we=""; fe=""
+          case "$wup" in *deepseek*) we=max;; esac
+          case "$fup" in *deepseek*) fe=max;; esac
+          { echo "SUBAGENT_EFFORT=$we"; echo "FAST_SUBAGENT_EFFORT=$fe"; } >> "$GITHUB_ENV"
           echo "Variante: $v -> $n (max. $t Schritte, Worker je max. 200)"
 
       - name: Auftrag bestaetigen
@@ -159,21 +165,22 @@ jobs:
           uv pip install --system --quiet "litellm[proxy]==1.111.1"
           echo "Starte LiteLLM-Proxy ..."
           cfg="$RUNNER_TEMP/litellm.yaml"
-          cat > "$cfg" <<EOF
-          model_list:
-            - model_name: ${AGENT_MODEL}
-              litellm_params:
-                model: ${MAIN_UPSTREAM}
-                api_key: os.environ/${mainkey}
-            - model_name: worker-model
-              litellm_params:
-                model: ${WORKER_UPSTREAM}
-                api_key: os.environ/MISTRAL_API_KEY
-          EOF
-          if [ -n "$FAST_UPSTREAM" ]; then
-            printf '  - model_name: worker-fast-model\n    litellm_params:\n      model: %s\n      api_key: os.environ/MISTRAL_API_KEY\n' "$FAST_UPSTREAM" >> "$cfg"
-          fi
-          printf 'litellm_settings:\n  drop_params: true\n' >> "$cfg"
+          # Eintrag im Proxy: Name fuer den Agent SDK, Upstream-Modell, Variable mit dem API-Key
+          entry() {
+            printf '  - model_name: %s\n    litellm_params:\n      model: %s\n      api_key: os.environ/%s\n' "$1" "$2" "$3"
+            # LiteLLM reicht die Stufen xhigh und max nur weiter, wenn sie fuer das Modell deklariert
+            # sind (sonst wird daraus high); Mistral nimmt bei DeepSeek V4.1 Flash none bis max.
+            case "$2" in
+              *deepseek-v4*) printf '    model_info:\n      reasoning_effort_levels: [none, low, high, xhigh, max]\n' ;;
+            esac
+          }
+          {
+            echo "model_list:"
+            entry "$AGENT_MODEL" "$MAIN_UPSTREAM" "$mainkey"
+            entry worker-model "$WORKER_UPSTREAM" MISTRAL_API_KEY
+            if [ -n "$FAST_UPSTREAM" ]; then entry worker-fast-model "$FAST_UPSTREAM" MISTRAL_API_KEY; fi
+            printf 'litellm_settings:\n  drop_params: true\n'
+          } > "$cfg"
           LITELLM_MASTER_KEY="$key" nohup litellm --config "$cfg" --host 127.0.0.1 --port 4000 > "$RUNNER_TEMP/litellm.log" 2>&1 &
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:4000/health/liveliness >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:4000/health/liveliness >/dev/null || { tail -n 30 "$RUNNER_TEMP/litellm.log"; exit 1; }
