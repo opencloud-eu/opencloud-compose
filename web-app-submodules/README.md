@@ -36,7 +36,10 @@ external, prebuilt (e.g. from a CI runner)                 →   OC_APPS_DIR/<na
   access needed) and saves through the regular OpenCloud file interface. Its main purpose is
   work instructions with photos: pictures from the folder `bilder/` next to the document, a
   shared template and building blocks for steps, notes and test tables. The build bundles the
-  template from `examples/`, so the containerised build mounts the whole submodule
+  template from `examples/`, so the containerised build mounts the whole submodule.
+  Typst packages (`#import "@preview/..."`) come from packages.typst.org, or from the mirror
+  module `typst/typst-packages.yml` on the server when `apps.yaml` sets
+  `typst-editor: config: packageUrl: /typst-packages` (see `.env.example`)
 - **`flowberry`** ([protronic/flowberry](https://github.com/protronic/flowberry), private) is a
   flowchart (PAP) editor for simple PLC sequences built on [Vue Flow](https://vueflow.dev)
   (`.flowberry`, JSON). It shows the generated Berry script live in a side panel (or a separate

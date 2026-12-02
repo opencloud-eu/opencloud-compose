@@ -2,12 +2,17 @@
 # request on '/carddav/', '/caldav/' and the respective '/.well-knwown'
 # endpoints to the radicale container and setting the required headers.
 # '/yjs' is forwarded to the yjs container.
+# '/typst-packages/' is forwarded to the Typst package mirror (typst/typst-packages.yml),
+# for logged-in users only; the mirror does not need the access token.
 additional_policies:
   - name: default
     routes:
       - endpoint: /yjs
         backend: http://yjs:1234
         unprotected: true
+      - endpoint: /typst-packages/
+        backend: http://typst-packages:8080
+        skip_x_access_token: true
       - endpoint: /caldav/
         backend: http://radicale:5232
         remote_user_header: X-Remote-User

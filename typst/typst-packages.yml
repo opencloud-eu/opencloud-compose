@@ -1,0 +1,39 @@
+---
+# Mirror of Typst Universe for the typst-editor web extension. The editor
+# loads `#import "@preview/..."` packages from /typst-packages/ on the
+# OpenCloud domain instead of packages.typst.org: no CORS, no CSP entry,
+# browsers need no internet access, and every package version is fetched
+# from Typst Universe only once (cache volume).
+# Enable the mirror in the editor in config/opencloud/apps.yaml:
+#   typst-editor:
+#     config:
+#       packageUrl: /typst-packages
+services:
+  opencloud:
+    volumes:
+      # the /typst-packages/ route is configured in the proxy
+      - ./config/opencloud/proxy.yaml:/etc/opencloud/proxy.yaml
+  typst-packages:
+    image: ${TYPST_PACKAGES_DOCKER_IMAGE:-nginx}:${TYPST_PACKAGES_DOCKER_TAG:-1.31.10-alpine}
+    networks:
+      opencloud-net:
+    environment:
+      # the image fills these into templates/default.conf.template
+      TYPST_PACKAGES_UPSTREAM: ${TYPST_PACKAGES_UPSTREAM:-https://packages.typst.org}
+      TYPST_PACKAGES_CACHE_SIZE: ${TYPST_PACKAGES_CACHE_SIZE:-2g}
+      # sets NGINX_LOCAL_RESOLVERS from the container's resolv.conf
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+    volumes:
+      - ./config/typst-packages/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - typst-packages-cache:/var/cache/nginx/typst
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+volumes:
+  typst-packages-cache:

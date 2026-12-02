@@ -1,0 +1,66 @@
+# Mirror of Typst Universe (packages.typst.org) for the typst-editor web
+# extension. The OpenCloud proxy forwards /typst-packages/ to this container
+# for logged-in users only (config/opencloud/proxy.yaml); the editor then
+# loads packages from the OpenCloud origin: no CORS, no CSP entry, and the
+# browsers need no internet access. Package versions never change, so every
+# archive is fetched from Typst Universe once and then served from the cache.
+#
+# The nginx image fills in ${TYPST_PACKAGES_UPSTREAM} and
+# ${NGINX_LOCAL_RESOLVERS} (the DNS servers of the container) at start.
+
+proxy_cache_path /var/cache/nginx/typst levels=1:2 keys_zone=typst:10m
+                 max_size=${TYPST_PACKAGES_CACHE_SIZE} inactive=365d use_temp_path=off;
+
+server {
+    listen 8080;
+    server_tokens off;
+
+    # The upstream is a variable, so its name is resolved per request and the
+    # container starts even when DNS or the internet is not reachable yet.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=300s ipv6=off;
+    resolver_timeout 10s;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # Only package archives of the @preview namespace, the path layout of
+    # packages.typst.org: /preview/<name>-<version>.tar.gz
+    location ~ ^/typst-packages/preview/([a-z0-9][a-z0-9-]*-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz)$ {
+        set $archive $1;
+        set $upstream ${TYPST_PACKAGES_UPSTREAM};
+        proxy_pass $upstream/preview/$archive;
+
+        # Send nothing of the user's request upstream: no token, no cookies,
+        # no forwarded IP address.
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Accept-Encoding "";
+        proxy_set_header User-Agent "opencloud-typst-packages-mirror";
+
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        proxy_cache typst;
+        proxy_cache_key $archive;
+        proxy_cache_valid 200 365d;
+        proxy_cache_valid 404 5m;
+        proxy_cache_lock on;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+        proxy_hide_header Set-Cookie;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 60s;
+
+        add_header X-Cache-Status $upstream_cache_status always;
+    }
+
+    location / {
+        return 404;
+    }
+}
