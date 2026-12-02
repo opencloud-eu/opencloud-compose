@@ -3,8 +3,9 @@
 # from the environment and starts the proxy.
 #
 # A target is offered only when it is configured:
-#   mistral  MISTRAL_API_KEY is set
-#   claude   ANTHROPIC_API_KEY is set
+#   mistral  MISTRAL_API_KEY is set; a model hosted by Mistral (EU), by default
+#            DeepSeek V4.1 Flash with reasoning effort "max"
+#   claude   ANTHROPIC_API_KEY is set; by default Claude Sonnet 5.5
 #   lokal    LLM_LOCAL_URL is set: a server in the own network, e.g. llama.cpp's
 #            llama-server. LLM_LOCAL_API says how it is addressed:
 #              anthropic (default)  Anthropic Messages API, URL without /v1
@@ -33,23 +34,33 @@ quote() {
   printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 }
 
-# model NAME UPSTREAM_MODEL KEY_VARIABLE [API_BASE]
+# model NAME UPSTREAM_MODEL KEY_VARIABLE [API_BASE] [EFFORT]
+# EFFORT is the reasoning effort the gateway sets on every request of this
+# target (the editor does not send one).
 model() {
   printf '  - model_name: %s\n    litellm_params:\n      model: %s\n' "$1" "$(quote "$2")"
   if [ -n "$3" ]; then printf '      api_key: os.environ/%s\n' "$3"; else printf '      api_key: "none"\n'; fi
   if [ -n "${4:-}" ]; then printf '      api_base: %s\n' "$(quote "$4")"; fi
+  if [ -n "${5:-}" ]; then printf '      reasoning_effort: %s\n' "$(quote "$5")"; fi
   if [ -n "${LLM_RPM:-}" ]; then printf '      rpm: %s\n' "$((LLM_RPM + 0))"; fi
+  # LiteLLM passes the levels xhigh and max on only when the model declares
+  # them, otherwise they become high; Mistral takes none to max for DeepSeek V4.
+  case "$2" in
+    *deepseek-v4*) printf '    model_info:\n      reasoning_effort_levels: [none, low, high, xhigh, max]\n' ;;
+  esac
 }
 
 {
   echo "model_list:"
   offered=""
   if [ -n "${MISTRAL_API_KEY:-}" ]; then
-    model mistral "mistral/${LLM_MISTRAL_MODEL:-mistral-large-4}" MISTRAL_API_KEY "${LLM_MISTRAL_URL:-}"
+    model mistral "mistral/${LLM_MISTRAL_MODEL:-deepseek-v4-1-flash-1017}" MISTRAL_API_KEY "${LLM_MISTRAL_URL:-}" \
+      "${LLM_MISTRAL_EFFORT-max}"
     offered="${offered} mistral"
   fi
   if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-    model claude "anthropic/${LLM_CLAUDE_MODEL:-claude-opus-5-5}" ANTHROPIC_API_KEY "${LLM_CLAUDE_URL:-}"
+    model claude "anthropic/${LLM_CLAUDE_MODEL:-claude-sonnet-5-5}" ANTHROPIC_API_KEY "${LLM_CLAUDE_URL:-}" \
+      "${LLM_CLAUDE_EFFORT:-}"
     offered="${offered} claude"
   fi
   if [ -n "${LLM_LOCAL_URL:-}" ]; then
