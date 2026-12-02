@@ -9,7 +9,7 @@ Volltextsuche, Radicale, Yjs, Monitoring, ClamAV) plus eigene Web-Extensions.
 
 - `docker-compose.yml` ist der Kern; die Teil-Dateien in `traefik/`, `external-proxy/`,
   `idm/`, `weboffice/`, `search/`, `storage/`, `monitoring/`, `radicale/`, `yjs/`,
-  `antivirus/`, `typst/` werden über `COMPOSE_FILE` in `.env` kombiniert (README, Abschnitt
+  `antivirus/`, `typst/`, `ai/` werden über `COMPOSE_FILE` in `.env` kombiniert (README, Abschnitt
   „Understanding the COMPOSE_FILE Variable“). `config/` enthält die Konfiguration der Dienste.
 - Neue oder geänderte Variablen in `.env.example` dokumentieren (und in
   `.env.demo-server.example`, wenn sie dort gebraucht werden).

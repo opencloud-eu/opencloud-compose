@@ -39,7 +39,9 @@ external, prebuilt (e.g. from a CI runner)                 →   OC_APPS_DIR/<na
   template from `examples/`, so the containerised build mounts the whole submodule.
   Typst packages (`#import "@preview/..."`) come from packages.typst.org, or from the mirror
   module `typst/typst-packages.yml` on the server when `apps.yaml` sets
-  `typst-editor: config: packageUrl: /typst-packages` (see `.env.example`)
+  `typst-editor: config: packageUrl: /typst-packages` (see `.env.example`). The AI assistant
+  planned for the editor talks to the gateway module `ai/llm-gateway.yml` (Mistral, Claude or a
+  local model, see `.env.example`)
 - **`flowberry`** ([protronic/flowberry](https://github.com/protronic/flowberry), private) is a
   flowchart (PAP) editor for simple PLC sequences built on [Vue Flow](https://vueflow.dev)
   (`.flowberry`, JSON). It shows the generated Berry script live in a side panel (or a separate

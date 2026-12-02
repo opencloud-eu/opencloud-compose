@@ -1,0 +1,60 @@
+---
+# LLM gateway for the AI assistant of the typst-editor web extension.
+# The gateway (LiteLLM) holds the provider keys on the server and offers up to
+# three targets under neutral names:
+#   mistral  Mistral API              when LLM_MISTRAL_API_KEY is set
+#   claude   Anthropic API            when LLM_ANTHROPIC_API_KEY is set
+#   lokal    a server in your network when LLM_LOCAL_URL is set (e.g. llama.cpp)
+# Browsers reach it under /llm/v1/messages and /llm/v1/models on the OpenCloud
+# domain, logged-in users only: the OpenCloud proxy checks the user and replaces
+# the user's token by LLM_GATEWAY_KEY (config/opencloud/proxy.yaml). No provider
+# key and no gateway key ever reaches a browser, and the CSP needs no entry.
+# The gateway adds nothing to a request and stores no prompts or answers.
+services:
+  opencloud:
+    environment:
+      # filled into the Authorization header of the /llm/ routes in proxy.yaml
+      LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
+    volumes:
+      # the /llm/ routes are configured in the proxy
+      - ./config/opencloud/proxy.yaml:/etc/opencloud/proxy.yaml
+  llm-gateway:
+    image: ${LLM_GATEWAY_DOCKER_IMAGE:-ghcr.io/berriai/litellm}:${LLM_GATEWAY_DOCKER_TAG:-v1.112.0}
+    networks:
+      opencloud-net:
+    # The image's entrypoint runs a first word it does not know as a command.
+    # start.sh writes the model list from the variables below and starts the proxy.
+    command: ["sh", "/etc/llm-gateway/start.sh"]
+    environment:
+      LITELLM_MASTER_KEY: ${LLM_GATEWAY_KEY:-}
+      # the OpenCloud proxy forwards the path unchanged
+      SERVER_ROOT_PATH: /llm
+      # use the price list shipped with the image instead of fetching it at start
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      DISABLE_ADMIN_UI: "True"
+      NO_DOCS: "True"
+      NO_REDOC: "True"
+      MISTRAL_API_KEY: ${LLM_MISTRAL_API_KEY:-}
+      LLM_MISTRAL_MODEL: ${LLM_MISTRAL_MODEL:-mistral-large-4}
+      ANTHROPIC_API_KEY: ${LLM_ANTHROPIC_API_KEY:-}
+      LLM_CLAUDE_MODEL: ${LLM_CLAUDE_MODEL:-claude-opus-5-5}
+      LLM_LOCAL_URL: ${LLM_LOCAL_URL:-}
+      LLM_LOCAL_API: ${LLM_LOCAL_API:-anthropic}
+      LLM_LOCAL_MODEL: ${LLM_LOCAL_MODEL:-local}
+      LLM_LOCAL_API_KEY: ${LLM_LOCAL_API_KEY:-}
+      LLM_RPM: ${LLM_RPM:-}
+    volumes:
+      - ./config/llm-gateway/start.sh:/etc/llm-gateway/start.sh:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/llm/health/liveliness', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
