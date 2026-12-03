@@ -1,14 +1,18 @@
-// Mistral services for the typst-editor (ai/llm-gateway.yml): a door to
-// Mistral's own API for what the LLM gateway cannot translate. Today that is
-// one service: a request the model may research on the web for (Mistral's
-// conversations API with its built-in web search).
+// Mistral services (ai/llm-gateway.yml): the door to Mistral's own API for the
+// applications of this server, first of all the assistant of the typst-editor.
+// Three services, each in Mistral's format:
+//   chat        a request to the model            POST {prefix}/v1/chat/completions
+//   ocr         text, tables and images of a PDF  POST {prefix}/v1/ocr
+//               or scan (document service)
+//   web_search  a request the model may research  POST {prefix}/v1/conversations
+//               on the web for (conversations API)
+// GET {prefix}/v1/services tells a client which of them are offered.
 //
-// The browser talks to it with Mistral's SDK and in Mistral's format; this
-// service decides what passes:
+// The browser talks to it with Mistral's SDK; this service decides what passes:
 //   - only the endpoints listed in ROUTES, everything else is 404
-//   - the model, the tools and the reasoning effort come from the server's
-//     configuration, never from the request
-//   - nothing is stored at Mistral (store: false)
+//   - the model, the built-in tools and the reasoning effort come from the
+//     server's configuration, never from the request
+//   - nothing is stored at Mistral (conversations: store false)
 //   - the provider key is added here; the caller has to present the gateway
 //     key, which the OpenCloud proxy fills in for logged-in users
 // The answer is handed back as it arrives (server-sent events included), and a
@@ -26,6 +30,10 @@ const UPSTREAM = (env.MISTRAL_API_BASE || 'https://api.mistral.ai').replace(/\/+
 const GATEWAY_KEY = env.GATEWAY_KEY ?? '';
 const MISTRAL_KEY = env.MISTRAL_API_KEY ?? '';
 const MODEL = env.MISTRAL_MODEL || 'mistral-large-latest';
+// The model that researches, when it is to be another one.
+const SEARCH_MODEL = env.MISTRAL_SEARCH_MODEL || MODEL;
+// Set to empty, the document service is switched off.
+const OCR_MODEL = env.MISTRAL_OCR_MODEL ?? 'mistral-ocr-latest';
 const EFFORT = env.MISTRAL_EFFORT ?? '';
 const WEB_SEARCH = !/^(|false|0|no|off)$/i.test((env.MISTRAL_WEB_SEARCH ?? 'true').trim());
 // Upper limits: tokens of an answer, bytes of a request (images go along as Base64).
@@ -33,7 +41,7 @@ const MAX_TOKENS = Number(env.MISTRAL_MAX_TOKENS || 16384);
 const MAX_BODY = Number(env.MAX_BODY_BYTES || 40 * 1024 * 1024);
 
 /** What this service offers with the present configuration. */
-const services = MISTRAL_KEY && WEB_SEARCH ? ['web_search'] : [];
+const services = !MISTRAL_KEY ? [] : ['chat', ...(OCR_MODEL ? ['ocr'] : []), ...(WEB_SEARCH ? ['web_search'] : [])];
 
 class Refusal extends Error {
   constructor(status, message) {
@@ -42,22 +50,59 @@ class Refusal extends Error {
   }
 }
 
-/**
- * The request for Mistral's conversations API: what the caller may choose is
- * copied field by field, the rest is set here.
- */
-function conversationRequest(input) {
+// The rules for the bodies: what the caller may choose is copied field by
+// field, the rest is set here or left out.
+
+function object(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Refusal(400, 'request body must be a JSON object');
-  const {inputs, instructions, stream, completion_args: args} = input;
+  return input;
+}
+
+function copy(input, fields) {
+  return Object.fromEntries(fields.filter((field) => input[field] !== undefined && input[field] !== null).map((field) => [field, input[field]]));
+}
+
+const maxTokens = (value) => Math.max(1, Math.min(Math.floor(value), MAX_TOKENS));
+
+/** Mistral's chat completions. Tools are those the caller runs itself; Mistral's built-in ones stay closed here. */
+function chatRequest(input) {
+  const {messages, stream, max_tokens: limit, tools} = object(input);
+  if (!Array.isArray(messages) || !messages.length) throw new Refusal(400, 'messages must be a list');
+  const functions = Array.isArray(tools) ? tools.filter((tool) => tool?.type === 'function') : [];
+  return {
+    model: MODEL,
+    messages,
+    stream: stream === true,
+    ...copy(input, ['temperature', 'top_p', 'stop', 'random_seed', 'response_format', 'presence_penalty', 'frequency_penalty']),
+    ...(Number.isFinite(limit) ? {max_tokens: maxTokens(limit)} : {}),
+    ...(functions.length ? {tools: functions, ...copy(input, ['tool_choice', 'parallel_tool_calls'])} : {}),
+    ...(EFFORT ? {reasoning_effort: EFFORT} : {}),
+  };
+}
+
+/** Mistral's document service. The document comes along as a URL (data URL of a file or image); stored files stay closed. */
+function ocrRequest(input) {
+  const {document} = object(input);
+  if (!['document_url', 'image_url'].includes(document?.type)) throw new Refusal(400, 'document must be a document_url or an image_url');
+  return {
+    model: OCR_MODEL,
+    document,
+    ...copy(input, ['pages', 'include_image_base64', 'image_limit', 'image_min_size', 'table_format', 'extract_header', 'extract_footer']),
+  };
+}
+
+/** Mistral's conversations API with its web search. */
+function conversationRequest(input) {
+  const {inputs, instructions, stream, completion_args: args} = object(input);
   if (typeof inputs !== 'string' && !Array.isArray(inputs)) throw new Refusal(400, 'inputs must be a string or a list');
   const completion = {};
   if (args && typeof args === 'object') {
-    if (Number.isFinite(args.max_tokens)) completion.max_tokens = Math.max(1, Math.min(Math.floor(args.max_tokens), MAX_TOKENS));
+    if (Number.isFinite(args.max_tokens)) completion.max_tokens = maxTokens(args.max_tokens);
     if (typeof args.temperature === 'number') completion.temperature = args.temperature;
   }
   if (EFFORT) completion.reasoning_effort = EFFORT;
   return {
-    model: MODEL,
+    model: SEARCH_MODEL,
     inputs,
     ...(typeof instructions === 'string' ? {instructions} : {}),
     stream: stream === true,
@@ -69,6 +114,8 @@ function conversationRequest(input) {
 
 /** Endpoint (below PREFIX) -> the service it belongs to, the path at Mistral and the rule for the body. */
 const ROUTES = {
+  'POST /v1/chat/completions': {service: 'chat', path: '/v1/chat/completions', body: chatRequest},
+  'POST /v1/ocr': {service: 'ocr', path: '/v1/ocr', body: ocrRequest},
   'POST /v1/conversations': {service: 'web_search', path: '/v1/conversations', body: conversationRequest},
 };
 
@@ -172,9 +219,8 @@ const server = createServer((req, res) => {
 
 server.listen(PORT, () => {
   if (!GATEWAY_KEY) console.error('mistral-services: LLM_GATEWAY_KEY is not set in .env; every request is refused.');
-  const offered = services.length ? `offering ${services.join(', ')} with ${MODEL}` : 'offering nothing';
-  const reason = !MISTRAL_KEY ? ' (LLM_MISTRAL_API_KEY is not set)' : !WEB_SEARCH ? ' (LLM_MISTRAL_WEB_SEARCH is off)' : '';
-  console.log(`mistral-services: ${offered}${services.length ? '' : reason}, listening on ${PORT}`);
+  const offered = services.length ? `offering ${services.join(', ')} with ${MODEL}` : 'offering nothing (LLM_MISTRAL_API_KEY is not set)';
+  console.log(`mistral-services: ${offered}, listening on ${PORT}`);
 });
 
 // Stop at once: open answers are streams that would keep the server alive.

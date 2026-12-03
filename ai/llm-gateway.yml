@@ -15,12 +15,14 @@
 # key and no gateway key ever reaches a browser, and the CSP needs no entry.
 # The gateway adds nothing to a request and stores no prompts or answers.
 #
-# A second container, mistral-services, opens what only Mistral's own API has
-# and the gateway cannot translate: a request the model may research on the
-# web for (/llm/mistral/v1/conversations, Mistral's format). It lets nothing
+# A second container, mistral-services, is the door to Mistral's own API, in
+# Mistral's format: requests to the model (/llm/mistral/v1/chat/completions),
+# the document service (/llm/mistral/v1/ocr) and requests the model may
+# research on the web for (/llm/mistral/v1/conversations). It lets nothing
 # else through, sets model and tools itself and has nothing stored at Mistral
-# (config/mistral-services/server.mjs). With LLM_MISTRAL_API_KEY the editor
-# offers "Im Internet recherchieren"; LLM_MISTRAL_WEB_SEARCH=false switches it off.
+# (config/mistral-services/server.mjs). The typst-editor uses only this
+# container from web-app-typst's switch to Mistral's format on; the gateway
+# above stays until that editor runs everywhere and is removed then.
 services:
   opencloud:
     environment:
@@ -88,10 +90,13 @@ services:
       # the OpenCloud proxy fills it into the Authorization header of /llm/mistral/
       GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       MISTRAL_API_KEY: ${LLM_MISTRAL_API_KEY:-}
-      # the model that researches; by default the one behind "mistral"
-      MISTRAL_MODEL: ${LLM_MISTRAL_SEARCH_MODEL:-${LLM_MISTRAL_MODEL:-mistral-large-latest}}
+      MISTRAL_MODEL: ${LLM_MISTRAL_MODEL:-mistral-large-latest}
       MISTRAL_EFFORT: ${LLM_MISTRAL_EFFORT-high}
+      # document service (OCR); set to empty it is switched off
+      MISTRAL_OCR_MODEL: ${LLM_MISTRAL_OCR_MODEL-mistral-ocr-latest}
       MISTRAL_WEB_SEARCH: ${LLM_MISTRAL_WEB_SEARCH:-true}
+      # the model that researches, when it is to be another one
+      MISTRAL_SEARCH_MODEL: ${LLM_MISTRAL_SEARCH_MODEL:-}
     volumes:
       - ./config/mistral-services/server.mjs:/etc/mistral-services/server.mjs:ro
     healthcheck:
