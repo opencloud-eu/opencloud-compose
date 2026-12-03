@@ -14,6 +14,13 @@
 # the user's token by LLM_GATEWAY_KEY (config/opencloud/proxy.yaml). No provider
 # key and no gateway key ever reaches a browser, and the CSP needs no entry.
 # The gateway adds nothing to a request and stores no prompts or answers.
+#
+# A second container, mistral-services, opens what only Mistral's own API has
+# and the gateway cannot translate: a request the model may research on the
+# web for (/llm/mistral/v1/conversations, Mistral's format). It lets nothing
+# else through, sets model and tools itself and has nothing stored at Mistral
+# (config/mistral-services/server.mjs). With LLM_MISTRAL_API_KEY the editor
+# offers "Im Internet recherchieren"; LLM_MISTRAL_WEB_SEARCH=false switches it off.
 services:
   opencloud:
     environment:
@@ -62,6 +69,41 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+  mistral-services:
+    image: ${MISTRAL_SERVICES_DOCKER_IMAGE:-node}:${MISTRAL_SERVICES_DOCKER_TAG:-24.23.0-alpine}
+    networks:
+      opencloud-net:
+    # One file without dependencies; the image only brings Node.
+    command: ["node", "/etc/mistral-services/server.mjs"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # the OpenCloud proxy fills it into the Authorization header of /llm/mistral/
+      GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
+      MISTRAL_API_KEY: ${LLM_MISTRAL_API_KEY:-}
+      # the model that researches; by default the one behind "mistral"
+      MISTRAL_MODEL: ${LLM_MISTRAL_SEARCH_MODEL:-${LLM_MISTRAL_MODEL:-mistral-large-latest}}
+      MISTRAL_EFFORT: ${LLM_MISTRAL_EFFORT-high}
+      MISTRAL_WEB_SEARCH: ${LLM_MISTRAL_WEB_SEARCH:-true}
+    volumes:
+      - ./config/mistral-services/server.mjs:/etc/mistral-services/server.mjs:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     logging:
       driver: ${LOG_DRIVER:-local}
     restart: always

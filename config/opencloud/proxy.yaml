@@ -7,7 +7,8 @@
 # '/llm/v1/messages', '/llm/v1/ocr' and '/llm/v1/models' are forwarded to the LLM gateway
 # (ai/llm-gateway.yml), for logged-in users only. The proxy replaces the user's token by the
 # gateway key from the environment; only these three paths are forwarded, not the gateway's
-# management routes.
+# management routes. '/llm/mistral/' goes the same way to the Mistral services of that module
+# (web search), which let only their own endpoints through.
 additional_policies:
   - name: default
     routes:
@@ -29,6 +30,11 @@ additional_policies:
           - Authorization: "Bearer ${LLM_GATEWAY_KEY|not-configured}"
       - endpoint: /llm/v1/models
         backend: http://llm-gateway:4000
+        skip_x_access_token: true
+        additional_headers:
+          - Authorization: "Bearer ${LLM_GATEWAY_KEY|not-configured}"
+      - endpoint: /llm/mistral/
+        backend: http://mistral-services:8080
         skip_x_access_token: true
         additional_headers:
           - Authorization: "Bearer ${LLM_GATEWAY_KEY|not-configured}"
