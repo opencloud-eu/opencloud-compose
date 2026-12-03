@@ -4,7 +4,8 @@
 #
 # A target is offered only when it is configured:
 #   mistral  MISTRAL_API_KEY is set; a model hosted by Mistral (EU), by default
-#            DeepSeek V4.1 Flash with reasoning effort "max"
+#            mistral-large-latest (Mistral's recommended large model, now
+#            Mistral Large 4) with reasoning effort "high"
 #   claude   ANTHROPIC_API_KEY is set; by default Claude Sonnet 5.5
 #   lokal    LLM_LOCAL_URL is set: a server in the own network, e.g. llama.cpp's
 #            llama-server. LLM_LOCAL_API says how it is addressed:
@@ -61,8 +62,8 @@ model() {
   offered=""
   documents=""
   if [ -n "${MISTRAL_API_KEY:-}" ]; then
-    model mistral "mistral/${LLM_MISTRAL_MODEL:-deepseek-v4-1-flash-1017}" MISTRAL_API_KEY "${LLM_MISTRAL_URL:-}" \
-      "${LLM_MISTRAL_EFFORT-max}"
+    model mistral "mistral/${LLM_MISTRAL_MODEL:-mistral-large-latest}" MISTRAL_API_KEY "${LLM_MISTRAL_URL:-}" \
+      "${LLM_MISTRAL_EFFORT-high}"
     offered="${offered} mistral"
   fi
   if [ -n "${ANTHROPIC_API_KEY:-}" ]; then

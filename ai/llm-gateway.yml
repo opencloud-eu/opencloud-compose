@@ -3,7 +3,7 @@
 # The gateway (LiteLLM) holds the provider keys on the server and offers up to
 # three targets under neutral names:
 #   mistral  Mistral API (EU)         when LLM_MISTRAL_API_KEY is set
-#            default: DeepSeek V4.1 Flash hosted by Mistral, reasoning effort max
+#            default: mistral-large-latest (Mistral Large 4), reasoning effort high
 #   claude   Anthropic API (USA)      when LLM_ANTHROPIC_API_KEY is set
 #            default: Claude Sonnet 5.5
 #   lokal    a server in your network when LLM_LOCAL_URL is set (e.g. llama.cpp)
@@ -39,8 +39,8 @@ services:
       NO_DOCS: "True"
       NO_REDOC: "True"
       MISTRAL_API_KEY: ${LLM_MISTRAL_API_KEY:-}
-      LLM_MISTRAL_MODEL: ${LLM_MISTRAL_MODEL:-deepseek-v4-1-flash-1017}
-      LLM_MISTRAL_EFFORT: ${LLM_MISTRAL_EFFORT-max}
+      LLM_MISTRAL_MODEL: ${LLM_MISTRAL_MODEL:-mistral-large-latest}
+      LLM_MISTRAL_EFFORT: ${LLM_MISTRAL_EFFORT-high}
       LLM_MISTRAL_OCR_MODEL: ${LLM_MISTRAL_OCR_MODEL-mistral-ocr-latest}
       ANTHROPIC_API_KEY: ${LLM_ANTHROPIC_API_KEY:-}
       LLM_CLAUDE_MODEL: ${LLM_CLAUDE_MODEL:-claude-sonnet-5-5}
