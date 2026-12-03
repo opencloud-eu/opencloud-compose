@@ -7,8 +7,10 @@
 #   claude   Anthropic API (USA)      when LLM_ANTHROPIC_API_KEY is set
 #            default: Claude Sonnet 5.5
 #   lokal    a server in your network when LLM_LOCAL_URL is set (e.g. llama.cpp)
-# Browsers reach it under /llm/v1/messages and /llm/v1/models on the OpenCloud
-# domain, logged-in users only: the OpenCloud proxy checks the user and replaces
+# With LLM_MISTRAL_API_KEY it also offers Mistral's document service (OCR) as
+# mistral-ocr: PDFs and scans become Markdown with tables, plus their images.
+# Browsers reach it under /llm/v1/messages, /llm/v1/ocr and /llm/v1/models on
+# the OpenCloud domain, logged-in users only: the OpenCloud proxy checks the user and replaces
 # the user's token by LLM_GATEWAY_KEY (config/opencloud/proxy.yaml). No provider
 # key and no gateway key ever reaches a browser, and the CSP needs no entry.
 # The gateway adds nothing to a request and stores no prompts or answers.
@@ -39,6 +41,7 @@ services:
       MISTRAL_API_KEY: ${LLM_MISTRAL_API_KEY:-}
       LLM_MISTRAL_MODEL: ${LLM_MISTRAL_MODEL:-deepseek-v4-1-flash-1017}
       LLM_MISTRAL_EFFORT: ${LLM_MISTRAL_EFFORT-max}
+      LLM_MISTRAL_OCR_MODEL: ${LLM_MISTRAL_OCR_MODEL-mistral-ocr-latest}
       ANTHROPIC_API_KEY: ${LLM_ANTHROPIC_API_KEY:-}
       LLM_CLAUDE_MODEL: ${LLM_CLAUDE_MODEL:-claude-sonnet-5-5}
       LLM_CLAUDE_EFFORT: ${LLM_CLAUDE_EFFORT:-}

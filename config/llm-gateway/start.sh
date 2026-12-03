@@ -15,6 +15,12 @@
 # The clients see these three names only; GET /llm/v1/models lists the offered
 # ones, in this order. The first one is the default of the typst-editor.
 #
+# With MISTRAL_API_KEY the gateway also offers Mistral's document service under
+# the name mistral-ocr (POST /llm/v1/ocr, Mistral's own format): it reads PDFs
+# and scans into Markdown with tables and returns the images they contain. It
+# is no target; the typst-editor offers "Text auslesen" when the list names it.
+# LLM_MISTRAL_OCR_MODEL picks the model, set to empty it switches this off.
+#
 # The file holds no secrets: keys are referenced as os.environ/NAME.
 #
 # LLM_MISTRAL_URL and LLM_CLAUDE_URL replace the address of the provider; the
@@ -53,6 +59,7 @@ model() {
 {
   echo "model_list:"
   offered=""
+  documents=""
   if [ -n "${MISTRAL_API_KEY:-}" ]; then
     model mistral "mistral/${LLM_MISTRAL_MODEL:-deepseek-v4-1-flash-1017}" MISTRAL_API_KEY "${LLM_MISTRAL_URL:-}" \
       "${LLM_MISTRAL_EFFORT-max}"
@@ -73,6 +80,12 @@ model() {
     model lokal "${provider}/${LLM_LOCAL_MODEL:-local}" "${key}" "${LLM_LOCAL_URL}"
     offered="${offered} lokal"
   fi
+  # Last in the list, so the first entry stays a target.
+  if [ -n "${MISTRAL_API_KEY:-}" ] && [ -n "${LLM_MISTRAL_OCR_MODEL-mistral-ocr-latest}" ]; then
+    model mistral-ocr "mistral/${LLM_MISTRAL_OCR_MODEL-mistral-ocr-latest}" MISTRAL_API_KEY "${LLM_MISTRAL_URL:-}"
+    printf '    model_info:\n      mode: ocr\n'
+    documents=" (and mistral-ocr for documents)"
+  fi
   if [ -z "${offered}" ]; then echo "  []"; fi
   cat <<'YAML'
 litellm_settings:
@@ -87,7 +100,7 @@ YAML
 if [ -z "${offered}" ]; then
   echo "llm-gateway: no target configured (LLM_MISTRAL_API_KEY, LLM_ANTHROPIC_API_KEY or LLM_LOCAL_URL in .env); the gateway starts and offers nothing." >&2
 else
-  echo "llm-gateway: offering${offered}" >&2
+  echo "llm-gateway: offering${offered}${documents}" >&2
 fi
 
 # The image's own entrypoint when there is one, the bare command otherwise.
