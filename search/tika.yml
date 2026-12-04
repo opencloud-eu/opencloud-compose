@@ -1,6 +1,4 @@
 ---
-x-removed-variables:
-  TIKA_IMAGE: "${TIKA_IMAGE:+${TIKA_IMAGE_REMOVED:?TIKA_IMAGE (image:tag) is now TIKA_DOCKER_IMAGE and TIKA_DOCKER_TAG}}"
 services:
   tika:
     image: ${TIKA_DOCKER_IMAGE:-apache/tika}:${TIKA_DOCKER_TAG:-4.2.0}${TIKA_DOCKER_VARIANT:+-}${TIKA_DOCKER_VARIANT:-}
@@ -8,6 +6,12 @@ services:
     # The base variant includes core functionality for text extraction
     # Full variant is only needed for specialized OCR/image processing
     # release notes: https://tika.apache.org
+    # Guard against the removed TIKA_IMAGE variable (now TIKA_DOCKER_IMAGE and TIKA_DOCKER_TAG).
+    # Compose aborts with an "env file ... not found" error if TIKA_IMAGE is still set.
+    # This is deliberately not written as ${TIKA_IMAGE:+${TIKA_IMAGE_REMOVED:?...}}:
+    # older Compose versions (e.g. 2.26) evaluate the nested ${...:?...} even when TIKA_IMAGE is unset.
+    env_file:
+      - "${TIKA_IMAGE:+/TIKA_IMAGE-is-now-TIKA_DOCKER_IMAGE-and-TIKA_DOCKER_TAG/}${TIKA_IMAGE:-/dev/null}"
     networks:
       opencloud-net:
     restart: always
