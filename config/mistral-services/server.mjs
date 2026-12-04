@@ -36,8 +36,10 @@ const SEARCH_MODEL = env.MISTRAL_SEARCH_MODEL || MODEL;
 const OCR_MODEL = env.MISTRAL_OCR_MODEL ?? 'mistral-ocr-latest';
 const EFFORT = env.MISTRAL_EFFORT ?? '';
 const WEB_SEARCH = !/^(|false|0|no|off)$/i.test((env.MISTRAL_WEB_SEARCH ?? 'true').trim());
-// Upper limits: tokens of an answer, bytes of a request (images go along as Base64).
-const MAX_TOKENS = Number(env.MISTRAL_MAX_TOKENS || 16384);
+// Limit for the tokens of an answer; 0 or unset: none (the model's own). The
+// model's reasoning counts against it, so a low limit cuts answers off.
+const MAX_TOKENS = Math.max(0, Math.floor(Number(env.MISTRAL_MAX_TOKENS || 0))) || 0;
+// Limit for the bytes of a request (images and PDFs go along as Base64).
 const MAX_BODY = Number(env.MAX_BODY_BYTES || 40 * 1024 * 1024);
 
 /** What this service offers with the present configuration. */
@@ -62,7 +64,12 @@ function copy(input, fields) {
   return Object.fromEntries(fields.filter((field) => input[field] !== undefined && input[field] !== null).map((field) => [field, input[field]]));
 }
 
-const maxTokens = (value) => Math.max(1, Math.min(Math.floor(value), MAX_TOKENS));
+/** The limit for an answer: what the caller asks for, at most the server's; nothing when neither names one. */
+function maxTokens(asked) {
+  const wanted = Number.isFinite(asked) && asked >= 1 ? Math.floor(asked) : 0;
+  const limit = wanted && MAX_TOKENS ? Math.min(wanted, MAX_TOKENS) : wanted || MAX_TOKENS;
+  return limit ? {max_tokens: limit} : {};
+}
 
 /** Mistral's chat completions. Tools are those the caller runs itself; Mistral's built-in ones stay closed here. */
 function chatRequest(input) {
@@ -74,7 +81,7 @@ function chatRequest(input) {
     messages,
     stream: stream === true,
     ...copy(input, ['temperature', 'top_p', 'stop', 'random_seed', 'response_format', 'presence_penalty', 'frequency_penalty']),
-    ...(Number.isFinite(limit) ? {max_tokens: maxTokens(limit)} : {}),
+    ...maxTokens(limit),
     ...(functions.length ? {tools: functions, ...copy(input, ['tool_choice', 'parallel_tool_calls'])} : {}),
     ...(EFFORT ? {reasoning_effort: EFFORT} : {}),
   };
@@ -95,11 +102,9 @@ function ocrRequest(input) {
 function conversationRequest(input) {
   const {inputs, instructions, stream, completion_args: args} = object(input);
   if (typeof inputs !== 'string' && !Array.isArray(inputs)) throw new Refusal(400, 'inputs must be a string or a list');
-  const completion = {};
-  if (args && typeof args === 'object') {
-    if (Number.isFinite(args.max_tokens)) completion.max_tokens = maxTokens(args.max_tokens);
-    if (typeof args.temperature === 'number') completion.temperature = args.temperature;
-  }
+  const given = args && typeof args === 'object' ? args : {};
+  const completion = {...maxTokens(given.max_tokens)};
+  if (typeof given.temperature === 'number') completion.temperature = given.temperature;
   if (EFFORT) completion.reasoning_effort = EFFORT;
   return {
     model: SEARCH_MODEL,
@@ -195,7 +200,9 @@ async function handle(req, res) {
   if (!authorized(req)) return refuse(res, 401, 'unauthorized');
   const endpoint = `${req.method} ${path.slice(PREFIX.length)}`;
   // What is offered: the editor asks once and shows only that.
-  if (endpoint === 'GET /v1/services') return send(res, 200, {services, model: MODEL});
+  if (endpoint === 'GET /v1/services') {
+    return send(res, 200, {services, model: MODEL, ...(MAX_TOKENS ? {max_tokens: MAX_TOKENS} : {})});
+  }
   const route = ROUTES[endpoint];
   if (!route) return refuse(res, 404, 'not found');
   if (!services.includes(route.service)) return refuse(res, 404, `${route.service} is not offered`);

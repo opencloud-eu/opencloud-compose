@@ -92,6 +92,8 @@ services:
       MISTRAL_API_KEY: ${LLM_MISTRAL_API_KEY:-}
       MISTRAL_MODEL: ${LLM_MISTRAL_MODEL:-mistral-large-latest}
       MISTRAL_EFFORT: ${LLM_MISTRAL_EFFORT-high}
+      # limit for the tokens of an answer; empty: none
+      MISTRAL_MAX_TOKENS: ${LLM_MISTRAL_MAX_TOKENS:-}
       # document service (OCR); set to empty it is switched off
       MISTRAL_OCR_MODEL: ${LLM_MISTRAL_OCR_MODEL-mistral-ocr-latest}
       MISTRAL_WEB_SEARCH: ${LLM_MISTRAL_WEB_SEARCH:-true}
