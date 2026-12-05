@@ -1,0 +1,176 @@
+---
+# OpenTalk video meetings next to OpenCloud (https://opentalk.eu).
+#
+# OpenTalk and OpenCloud share one identity provider, so users log in once and are known to both.
+# Every meeting can get a folder in OpenCloud that is shared with its participants. Add one of these
+# files after this one:
+#
+# - opentalk/builtin-idp.yml: the built-in IDP of OpenCloud (the default of opencloud-compose)
+#
+#     COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:opentalk/opentalk.yml:opentalk/builtin-idp.yml:traefik/opentalk.yml
+#
+# - opentalk/keycloak.yml: the openCloud realm of the Keycloak from idm/ldap-keycloak.yml
+#
+#     COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:idm/ldap-keycloak.yml:traefik/ldap-keycloak.yml:opentalk/opentalk.yml:opentalk/keycloak.yml:traefik/opentalk.yml
+#
+# Domains: OPENTALK_DOMAIN (meeting frontend), OPENTALK_CONTROLLER_DOMAIN (API and signaling) and
+# OPENTALK_LIVEKIT_DOMAIN (media server signaling). Media itself flows over the LiveKit ports below,
+# which must be reachable by the clients.
+services:
+  opencloud:
+    environment:
+      # the OpenTalk controller logs in with an app token (opentalk-opencloud-init)
+      PROXY_ENABLE_APP_AUTH: "true"
+
+  opentalk-controller:
+    image: ${OPENTALK_CONTROLLER_DOCKER_IMAGE:-registry.heinlein.group/opentalk/controller}:${OPENTALK_CONTROLLER_DOCKER_TAG:-v0.35.4}
+    networks:
+      opencloud-net:
+    # passes the OpenCloud app token from opentalk-opencloud-init to the shared folder settings
+    entrypoint:
+      - /bin/sh
+      - -c
+      - export OPENTALK_CTRL_SHARED_FOLDER__PASSWORD="$$(cat /run/opentalk/opencloud-app-token)" && exec /controller/opentalk-controller
+    environment:
+      RUST_LOG: ${OPENTALK_LOG_LEVEL:-info}
+      OPENTALK_CTRL_FRONTEND__BASE_URL: https://${OPENTALK_DOMAIN:-talk.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      # the meeting frontend calls the API from its domain
+      OPENTALK_CTRL_HTTP__CORS__ALLOWED_ORIGIN: https://${OPENTALK_DOMAIN:-talk.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OPENTALK_CTRL_DATABASE__URL: postgres://opentalk:${OPENTALK_DB_PASSWORD:-opentalk}@opentalk-postgres:5432/opentalk
+      OPENTALK_CTRL_MINIO__ACCESS_KEY: ${OPENTALK_S3_ACCESS_KEY:-GK0b9f7e6d5c4b3a291807f6e5}
+      OPENTALK_CTRL_MINIO__SECRET_KEY: ${OPENTALK_S3_SECRET_KEY:-5d0c3e1f9b8a7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d}
+      # id:secret for the service API that the RoomServer uses
+      OPENTALK_CTRL_HTTP__SERVICE_API_KEYS: controller:${OPENTALK_SERVICE_API_SECRET:-opentalk-service-api-secret}
+      OPENTALK_CTRL_ROOMSERVER__CONFERENCE__SIGNALING_SALT: ${OPENTALK_SIGNALING_SALT:-opentalk-signaling-salt-change-me}
+      OPENTALK_CTRL_ROOMSERVER__MODULES__LIVEKIT__API_SECRET: ${OPENTALK_LIVEKIT_API_SECRET:-opentalk-livekit-secret-change-me-32+chars}
+      OPENTALK_CTRL_ROOMSERVER__MODULES__LIVEKIT__PUBLIC_URL: https://${OPENTALK_LIVEKIT_DOMAIN:-livekit.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      # meeting folders are created in OpenCloud by the technical user
+      OPENTALK_CTRL_SHARED_FOLDER__URL: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OPENTALK_CTRL_SHARED_FOLDER__USERNAME: ${OPENTALK_OPENCLOUD_USER:-opentalk}
+    volumes:
+      - ./config/opentalk/controller.toml:/controller/controller.toml:ro
+      - opentalk-secrets:/run/opentalk:ro
+    depends_on:
+      opentalk-postgres:
+        condition: service_healthy
+      opentalk-garage:
+        condition: service_started
+      opentalk-opencloud-init:
+        condition: service_completed_successfully
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  # The meeting web app that users open at OPENTALK_DOMAIN.
+  opentalk-frontend:
+    image: ${OPENTALK_FRONTEND_DOCKER_IMAGE:-registry.heinlein.group/opentalk/web-frontend}:${OPENTALK_FRONTEND_DOCKER_TAG:-v2.10.4}
+    networks:
+      opencloud-net:
+    environment:
+      PORT: "8080"
+      BASE_URL: https://${OPENTALK_DOMAIN:-talk.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      CONTROLLER_HOST: ${OPENTALK_CONTROLLER_DOMAIN:-talk-controller.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OIDC_CLIENT_ID: OtFrontend
+      ERROR_REPORT_ADDRESS: ${OPENTALK_ERROR_REPORT_ADDRESS:-reports@opencloud.test}
+      NDT_SERVER: ${OPENTALK_NDT_SERVER:-ndt.opencloud.test}
+      WAITING_ROOM_DEFAULT_VALUE: "false"
+      FEATURE_E2E_ENCRYPTION: "true"
+      SUPPRESS_BROWSER_COMPATIBILITY_INFO: "true"
+      # the whiteboard of the controller (excalidraw module) instead of a Spacedeck server
+      SPACEDECK_ENABLED: "false"
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  # Selective forwarding unit for audio, video and screen sharing.
+  opentalk-livekit:
+    image: ${OPENTALK_LIVEKIT_DOCKER_IMAGE:-registry.heinlein.group/opentalk/livekit-server}:${OPENTALK_LIVEKIT_DOCKER_TAG:-v1.13.11}
+    networks:
+      opencloud-net:
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: ${OPENTALK_LIVEKIT_TCP_PORT:-7881}
+          port_range_start: ${OPENTALK_LIVEKIT_UDP_PORT_START:-50000}
+          port_range_end: ${OPENTALK_LIVEKIT_UDP_PORT_END:-50200}
+          use_external_ip: ${OPENTALK_LIVEKIT_USE_EXTERNAL_IP:-false}
+          node_ip: "${OPENTALK_LIVEKIT_NODE_IP:-127.0.0.1}"
+        keys:
+          controller: ${OPENTALK_LIVEKIT_API_SECRET:-opentalk-livekit-secret-change-me-32+chars}
+        logging:
+          level: ${OPENTALK_LIVEKIT_LOG_LEVEL:-info}
+    ports:
+      - "${OPENTALK_LIVEKIT_TCP_PORT:-7881}:${OPENTALK_LIVEKIT_TCP_PORT:-7881}/tcp"
+      - "${OPENTALK_LIVEKIT_UDP_PORT_START:-50000}-${OPENTALK_LIVEKIT_UDP_PORT_END:-50200}:${OPENTALK_LIVEKIT_UDP_PORT_START:-50000}-${OPENTALK_LIVEKIT_UDP_PORT_END:-50200}/udp"
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  opentalk-postgres:
+    image: ${OPENTALK_POSTGRES_DOCKER_IMAGE:-postgres}:${OPENTALK_POSTGRES_DOCKER_TAG:-17.12-alpine}
+    networks:
+      opencloud-net:
+    environment:
+      POSTGRES_DB: opentalk
+      POSTGRES_USER: opentalk
+      POSTGRES_PASSWORD: ${OPENTALK_DB_PASSWORD:-opentalk}
+    volumes:
+      - opentalk-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "opentalk", "-d", "opentalk"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  # S3 storage for meeting assets. Sets up a single node, its access key and the bucket on start.
+  opentalk-garage:
+    image: ${OPENTALK_GARAGE_DOCKER_IMAGE:-registry.heinlein.group/opentalk/garage}:${OPENTALK_GARAGE_DOCKER_TAG:-2.5.0}
+    networks:
+      opencloud-net:
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${OPENTALK_GARAGE_RPC_SECRET:-3c1a5e7f9b2d4f6a8c0e1b3d5f7a9c2e4b6d8f0a1c3e5b7d9f2a4c6e8b0d1f3a}
+      GARAGE_DEFAULT_ACCESS_KEY: ${OPENTALK_S3_ACCESS_KEY:-GK0b9f7e6d5c4b3a291807f6e5}
+      GARAGE_DEFAULT_SECRET_KEY: ${OPENTALK_S3_SECRET_KEY:-5d0c3e1f9b8a7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d}
+      GARAGE_DEFAULT_BUCKET: opentalk
+    volumes:
+      - ./config/opentalk/garage.toml:/etc/garage.toml:ro
+      - opentalk-garage-data:/var/lib/garage
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  # Creates the OpenCloud app token of the technical user for the OpenTalk controller. Runs on
+  # every start and keeps a token that still works.
+  opentalk-opencloud-init:
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.2.0}
+    networks:
+      opencloud-net:
+    # writes the token for the controller into the opentalk-secrets volume
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/opentalk/opencloud-init.sh"]
+    environment:
+      OC_URL: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OIDC_CLIENT_ID: ${OC_OIDC_CLIENT_ID:-web}
+      OPENTALK_OPENCLOUD_USER: ${OPENTALK_OPENCLOUD_USER:-opentalk}
+      OPENTALK_OPENCLOUD_PASSWORD: ${OPENTALK_OPENCLOUD_PASSWORD:-OpenTalk-technical-user-change-me-1}
+      OPENTALK_OPENCLOUD_TOKEN_EXPIRY: ${OPENTALK_OPENCLOUD_TOKEN_EXPIRY:-8760h}
+    volumes:
+      - ./config/opentalk/opencloud-init.sh:/opt/opentalk/opencloud-init.sh:ro
+      - opentalk-secrets:/run/opentalk
+    depends_on:
+      opencloud:
+        condition: service_started
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: on-failure
+
+volumes:
+  opentalk-postgres-data:
+  opentalk-garage-data:
+  # the OpenCloud app token of the technical user
+  opentalk-secrets:

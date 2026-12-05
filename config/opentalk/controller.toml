@@ -1,0 +1,98 @@
+# OpenTalk controller configuration for the opencloud-compose OpenTalk module.
+#
+# Everything that depends on your domains or secrets is set by environment variables in
+# opentalk/opentalk.yml (prefix OPENTALK_CTRL_, nesting separator "__"), so this file normally
+# needs no changes. Reference for all options:
+# https://docs.opentalk.eu/admin/controller/core/configuration/
+
+[frontend]
+# Set by OPENTALK_CTRL_FRONTEND__BASE_URL.
+base_url = "https://talk.opencloud.test"
+
+[database]
+# Set by OPENTALK_CTRL_DATABASE__URL.
+url = "postgres://opentalk:opentalk@opentalk-postgres:5432/opentalk"
+
+[http]
+port = 11311
+
+# OpenTalk and OpenCloud share one identity provider, set up by opentalk/keycloak.yml (the openCloud
+# realm of the Keycloak from idm/ldap-keycloak.yml) or by opentalk/builtin-idp.yml (the built-in IDP
+# of OpenCloud). A user who is logged in to OpenCloud is also logged in to OpenTalk.
+[oidc]
+# Set by OPENTALK_CTRL_OIDC__AUTHORITY.
+authority = "https://cloud.opencloud.test"
+
+[oidc.frontend]
+client_id = "OtFrontend"
+
+[oidc.controller]
+client_id = "OtBackend"
+# Set by OPENTALK_CTRL_OIDC__CONTROLLER__CLIENT_SECRET.
+client_secret = ""
+
+# Whom meetings can be found and invited by: users who have used OpenTalk before. opentalk/keycloak.yml
+# searches all users of the Keycloak realm instead.
+[user_search]
+users_find_behavior = "from_database"
+
+# S3 storage for meeting assets (reports, recordings), provided by the opentalk-garage container.
+[minio]
+uri = "http://opentalk-garage:3900"
+bucket = "opentalk"
+# must match s3_region in config/opentalk/garage.toml
+region = "garage"
+force_path_style = true
+# Set by OPENTALK_CTRL_MINIO__ACCESS_KEY and OPENTALK_CTRL_MINIO__SECRET_KEY.
+access_key = ""
+secret_key = ""
+
+# The meeting logic runs inside the controller process. A single controller instance is enough
+# for this setup; an external RoomServer is only needed for horizontal scaling.
+# Every meeting can get a folder in OpenCloud, owned by the technical user of opentalk/opentalk.yml
+# and shared with the participants by password protected links. url, username and password are set
+# by opentalk/opentalk.yml.
+[shared_folder]
+provider = "opencloud"
+directory = "OpenTalk"
+
+[roomserver]
+kind = "internal"
+
+[roomserver.conference]
+# Set by OPENTALK_CTRL_ROOMSERVER__CONFERENCE__SIGNALING_SALT.
+signaling_salt = ""
+
+[roomserver.websocket_rate_limit]
+tokens_per_second = 10
+token_bucket_size = 30
+
+# Meeting features. A module is enabled by its section being present.
+[roomserver.modules.livekit]
+api_key = "controller"
+# Set by OPENTALK_CTRL_ROOMSERVER__MODULES__LIVEKIT__API_SECRET.
+api_secret = ""
+# Set by OPENTALK_CTRL_ROOMSERVER__MODULES__LIVEKIT__PUBLIC_URL.
+public_url = "https://livekit.opencloud.test"
+service_url = "http://opentalk-livekit:7880"
+
+[roomserver.modules.chat]
+[roomserver.modules.chat.rate_limit]
+tokens_per_second = 3
+token_bucket_size = 10
+slow_down_threshold = 0.8
+
+[roomserver.modules.automod]
+[roomserver.modules.e2ee]
+[roomserver.modules.echo]
+[roomserver.modules.excalidraw]
+[roomserver.modules.legal_vote]
+[roomserver.modules.meeting_report]
+[roomserver.modules.moderation]
+[roomserver.modules.polls]
+[roomserver.modules.raise_hands]
+[roomserver.modules.reaction]
+[roomserver.modules.shared_folder]
+[roomserver.modules.subroom_audio]
+[roomserver.modules.timer]
+[roomserver.modules.training_participation_report]

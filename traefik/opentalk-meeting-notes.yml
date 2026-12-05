@@ -1,0 +1,19 @@
+---
+# Traefik route for opentalk/meeting-notes.yml.
+services:
+  traefik:
+    networks:
+      opencloud-net:
+        aliases:
+          # lets the controller reach the pad by its public name
+          - ${OPENTALK_PAD_DOMAIN:-pad.opencloud.test}
+
+  opentalk-pad:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.opentalk-pad.entrypoints=https"
+      - "traefik.http.routers.opentalk-pad.rule=Host(`${OPENTALK_PAD_DOMAIN:-pad.opencloud.test}`)"
+      - "traefik.http.routers.opentalk-pad.${TRAEFIK_SERVICES_TLS_CONFIG}"
+      - "traefik.http.routers.opentalk-pad.service=opentalk-pad"
+      - "traefik.http.routers.opentalk-pad.middlewares=hsts-header"
+      - "traefik.http.services.opentalk-pad.loadbalancer.server.port=9001"

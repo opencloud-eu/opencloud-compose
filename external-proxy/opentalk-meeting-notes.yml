@@ -1,0 +1,8 @@
+---
+# Meeting notes behind a reverse proxy of your own: add it after opentalk/meeting-notes.yml instead of
+# traefik/opentalk-meeting-notes.yml, and route OPENTALK_PAD_DOMAIN to
+# 127.0.0.1:${OPENTALK_PAD_PORT:-9313}, with websockets.
+services:
+  opentalk-pad:
+    ports:
+      - "127.0.0.1:${OPENTALK_PAD_PORT:-9313}:9001"

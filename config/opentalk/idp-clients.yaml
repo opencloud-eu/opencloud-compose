@@ -1,0 +1,46 @@
+# The clients of the built-in IDP of OpenCloud: the default ones of OpenCloud and the OpenTalk
+# meeting app. opentalk-idp-clients (opentalk/builtin-idp.yml) writes this list to idp.yaml in the
+# OpenCloud config directory and replaces {{OPENTALK_URL}}; OpenCloud replaces {{OC_URL}}.
+clients:
+  - id: web
+    name: OpenCloud Web App
+    trusted: true
+    redirect_uris:
+      - "{{OC_URL}}/"
+      - "{{OC_URL}}/oidc-callback.html"
+      - "{{OC_URL}}/oidc-silent-redirect.html"
+    origins:
+      - "{{OC_URL}}"
+  - id: OpenCloudDesktop
+    name: OpenCloud Desktop Client
+    application_type: native
+    redirect_uris:
+      - http://127.0.0.1
+      - http://localhost
+  - id: OpenCloudAndroid
+    name: OpenCloud Android App
+    application_type: native
+    redirect_uris:
+      - oc://android.opencloud.eu
+    post_logout_redirect_uris:
+      - oc://android.opencloud.eu
+  - id: OpenCloudIOS
+    name: OpenCloud iOS App
+    application_type: native
+    redirect_uris:
+      - oc://ios.opencloud.eu
+    post_logout_redirect_uris:
+      - oc://ios.opencloud.eu
+  - id: OtFrontend
+    name: OpenTalk
+    # signs users in without a consent screen, like OpenCloud Web
+    trusted: true
+    application_type: web
+    redirect_uris:
+      - "{{OPENTALK_URL}}/auth/callback"
+      - "{{OPENTALK_URL}}/auth/popup_callback"
+    post_logout_redirect_uris:
+      - "{{OPENTALK_URL}}/dashboard"
+      - "{{OPENTALK_URL}}/"
+    origins:
+      - "{{OPENTALK_URL}}"
