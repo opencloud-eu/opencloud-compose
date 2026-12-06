@@ -1,0 +1,67 @@
+---
+# A Matrix server (Synapse) for the chat of chat/chat.yml that belongs to this OpenCloud only: it is
+# not connected to other Matrix servers and has no accounts of its own. It needs no domain and no
+# port: the Chat app reaches it through the chat bridge.
+#
+# Leave this file out to use a Matrix server that you run already, see "With Chat" in README.md.
+services:
+  chat-synapse:
+    image: ${CHAT_SYNAPSE_DOCKER_IMAGE:-ghcr.io/element-hq/synapse}:${CHAT_SYNAPSE_DOCKER_TAG:-v1.166.0}
+    networks:
+      opencloud-net:
+    entrypoint: ["python3", "/opt/chat/synapse-start.py"]
+    environment:
+      # the name of the Matrix server, the part after the colon in @user:chat.example.com. It cannot
+      # be changed once the server has users.
+      CHAT_SERVER_NAME: ${CHAT_DOMAIN:-chat.opencloud.test}
+      CHAT_PUBLIC_URL: https://${CHAT_DOMAIN:-chat.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      CHAT_SECRET: ${CHAT_SECRET:-}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:-chat}
+      CHAT_MAX_UPLOAD_SIZE: ${CHAT_MAX_UPLOAD_SIZE:-50M}
+      CHAT_LOG_LEVEL: ${CHAT_LOG_LEVEL:-warning}
+    volumes:
+      - ./config/chat/synapse-start.py:/opt/chat/synapse-start.py:ro
+      - chat-synapse-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8008/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      chat-postgres:
+        condition: service_healthy
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  chat-postgres:
+    image: ${CHAT_POSTGRES_DOCKER_IMAGE:-postgres}:${CHAT_POSTGRES_DOCKER_TAG:-19.0-alpine}
+    networks:
+      opencloud-net:
+    environment:
+      POSTGRES_DB: synapse
+      POSTGRES_USER: synapse
+      POSTGRES_PASSWORD: ${CHAT_DB_PASSWORD:-chat}
+      # Synapse needs this collation
+      POSTGRES_INITDB_ARGS: --encoding=UTF-8 --lc-collate=C --lc-ctype=C
+    volumes:
+      # A new major version of PostgreSQL cannot read the files of an older one, so each gets a
+      # volume of its own, named after it. renovate.json keeps this image on its major version.
+      - chat-postgres-19-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "synapse", "-d", "synapse"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  chat-bridge:
+    depends_on:
+      chat-synapse:
+        condition: service_healthy
+
+volumes:
+  chat-synapse-data:
+  chat-postgres-19-data:

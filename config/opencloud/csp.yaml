@@ -10,6 +10,8 @@ directives:
     - 'https://${IDP_DOMAIN|keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS}/'
     - 'https://${COLLABORA_DOMAIN|collabora.opencloud.test}${TRAEFIK_PORT_HTTPS}/'
     - 'https://update.opencloud.eu/'
+    # the chat bridge and the Matrix server, for the Chat app
+    - 'https://${CHAT_DOMAIN|chat.opencloud.test}${TRAEFIK_PORT_HTTPS}/'
     - 'https://tile.openstreetmap.org/'
   default-src:
     - '''none'''
@@ -47,6 +49,8 @@ directives:
   script-src:
     - '''self'''
     - '''unsafe-inline'''
+    # the encryption of the Chat app runs as WebAssembly
+    - '''wasm-unsafe-eval'''
     - 'https://${IDP_DOMAIN|keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS}/'
   style-src:
     - '''self'''
