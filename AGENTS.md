@@ -65,6 +65,6 @@ Every new image follows one schema. Renovate detects it from the schema alone, t
 
 An existing `.env` must keep working after `git pull`: `docker compose pull` and `docker compose up -d` run without changes to it. Compose ignores a variable it no longer reads, so the old name does no harm. Keep a default that works without the old variable, like `TIKA_DOCKER_IMAGE` and `TIKA_DOCKER_TAG` replacing `TIKA_IMAGE` in `search/tika.yml`.
 
-Do not make compose abort on the old name. A guard like `${<OLD>:+${<X>:?message}}` fails for everyone: compose evaluates the inner `:?` even when `<OLD>` is unset.
+Do not make compose abort on the old name. A guard like `${<OLD>:+${<X>:?message}}` needs Docker Compose v5.0.2 or later: older versions evaluate the inner `:?` even when `<OLD>` is unset, so the guard fails for every user of such a version.
 
 Name the old variable and its replacement in the commit message as `BREAKING CHANGE:`, so the release notes tell users what to change in their `.env`.
