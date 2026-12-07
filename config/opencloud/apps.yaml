@@ -1,8 +1,3 @@
 maps:
   config:
     folderViewEnabled: false
-typst-editor:
-  config:
-    # Space the editor reads /vorlagen from (templates, logo, fonts, own
-    # templates in /vorlagen/muster), whatever space a document lies in.
-    templateSpace: Vorlagen
