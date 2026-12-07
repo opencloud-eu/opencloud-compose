@@ -86,6 +86,10 @@ TYPST_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/web-app-typst/typst-ed
 EMLVIEWER_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/emlviewer" "${EMLVIEWER_GIT_COMMIT:-}")"
 FLOWBERRY_GIT_COMMIT="$(resolve_git_commit "${SUBMODULES_DIR}/flowberry" "${FLOWBERRY_GIT_COMMIT:-}")"
 
+# typst-editor: space with the shared templates, baked into the build as the
+# default for the app option templateSpace (see .env.example). Empty: none.
+TYPST_TEMPLATE_SPACE="${TYPST_TEMPLATE_SPACE:-}"
+
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS] [APP ...]
@@ -327,6 +331,7 @@ run_pnpm_build() {
     (
       cd "${source_dir}"
       export CI=true PDFA_GIT_COMMIT BB_GIT_COMMIT TYPST_GIT_COMMIT EMLVIEWER_GIT_COMMIT FLOWBERRY_GIT_COMMIT
+      export TYPST_TEMPLATE_SPACE
       # shellcheck disable=SC2086
       pnpm install ${install_flags}
       pnpm build
@@ -341,6 +346,7 @@ run_pnpm_build() {
     -e PDFA_GIT_COMMIT="${PDFA_GIT_COMMIT}" \
     -e BB_GIT_COMMIT="${BB_GIT_COMMIT}" \
     -e TYPST_GIT_COMMIT="${TYPST_GIT_COMMIT}" \
+    -e TYPST_TEMPLATE_SPACE="${TYPST_TEMPLATE_SPACE}" \
     -e EMLVIEWER_GIT_COMMIT="${EMLVIEWER_GIT_COMMIT}" \
     -e FLOWBERRY_GIT_COMMIT="${FLOWBERRY_GIT_COMMIT}" \
     -v "${mount_dir}:/work" \

@@ -39,7 +39,10 @@ external, prebuilt (e.g. from a CI runner)                 →   OC_APPS_DIR/<na
   template from `examples/`, so the containerised build mounts the whole submodule.
   Typst packages (`#import "@preview/..."`) come from packages.typst.org, or from the mirror
   module `typst/typst-packages.yml` on the server when `apps.yaml` sets
-  `typst-editor: config: packageUrl: /typst-packages` (see `.env.example`). The AI assistant
+  `typst-editor: config: packageUrl: /typst-packages` (see `.env.example`). Templates, logo
+  and house fonts can come from one space for all spaces: `TYPST_TEMPLATE_SPACE` at build
+  time or `typst-editor: config: templateSpace: <space>` in `apps.yaml` (see
+  `.env.example`). The AI assistant
   of the editor talks to the gateway module `ai/llm-gateway.yml` (Mistral, Claude or a
   local model, plus Mistral's document service for PDFs and scans and Mistral's web search,
   see `.env.example`)
