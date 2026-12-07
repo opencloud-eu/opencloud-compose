@@ -64,6 +64,8 @@ services:
         --o:ssl.enable=${COLLABORA_SSL_ENABLE:-true}
         --o:ssl.ssl_verification=${COLLABORA_SSL_VERIFICATION:-true}
         --o:ssl.termination=true
+        --o:remote_links.enable=true
+        --o:server_name=${COLLABORA_DOMAIN:-collabora.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
         --o:welcome.enable=false
         --o:net.frame_ancestors=${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
         --o:net.lok_allow.host[14]=${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
