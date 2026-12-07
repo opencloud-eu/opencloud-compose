@@ -2,9 +2,11 @@ name: AI Coding Agent
 
 # Ruft den zentralen Agenten aus protronic/ai-agent auf. Modelle, Limits, Labels und der Ablauf
 # stehen dort und gelten ohne Aenderung an dieser Datei; hier steht nur das Setup dieses Repos.
-# Start: Label ai:claude, ai:claude-opus, ai:mistral oder ai:mistral-large am Issue,
-#        Kommentar mit @claude, @claude-opus, @mistral oder @mistral-large im Issue oder Pull Request,
+# Start: Label ai:claude, ai:claude-opus, ai:mistral, ai:mistral-glm oder ai:mistral-ds am Issue,
+#        Kommentar mit @claude, @claude-opus, @mistral, @mistral-glm oder @mistral-ds im Issue oder PR,
 #        oder "Run workflow" mit Issue-Nummer (ohne Nummer: nur die Labels anlegen bzw. abgleichen).
+# Grosse Auftraege: ai:plan (oder "@claude /plan ...") zerlegt das Issue in Sub-Issues, ai:run
+#        arbeitet sie nacheinander auf dem Branch ai/issue-<nr> ab (siehe README in protronic/ai-agent).
 on:
   issue_comment:
     types: [created]
@@ -17,7 +19,7 @@ on:
         type: string
         default: ""
       variant:
-        description: "Variante: claude, claude-opus, mistral oder mistral-large"
+        description: "Variante: claude, claude-opus, mistral, mistral-glm oder mistral-ds"
         type: string
         default: "claude"
 
@@ -29,6 +31,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      actions: write  # ai:run startet damit die naechste Teilaufgabe (workflow_dispatch)
     with:
       issue-number: ${{ inputs.issue }}
       variant: ${{ inputs.variant }}
