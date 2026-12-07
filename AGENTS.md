@@ -63,4 +63,8 @@ Every new image follows one schema. Renovate detects it from the schema alone, t
 
 ## Removing or renaming a variable
 
-Compose ignores a variable it no longer reads, so an old `.env` fails silently. Make it fail loudly: add the old name to `x-removed-variables` in the module's compose file, like `TIKA_IMAGE` in `search/tika.yml`. Compose then aborts with the message when the old variable is still set.
+An existing `.env` must keep working after `git pull`: `docker compose pull` and `docker compose up -d` run without changes to it. Compose ignores a variable it no longer reads, so the old name does no harm. Keep a default that works without the old variable, like `TIKA_DOCKER_IMAGE` and `TIKA_DOCKER_TAG` replacing `TIKA_IMAGE` in `search/tika.yml`.
+
+Do not make compose abort on the old name. A guard like `${<OLD>:+${<X>:?message}}` fails for everyone: compose evaluates the inner `:?` even when `<OLD>` is unset.
+
+Name the old variable and its replacement in the commit message as `BREAKING CHANGE:`, so the release notes tell users what to change in their `.env`.
