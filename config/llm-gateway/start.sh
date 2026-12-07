@@ -51,9 +51,11 @@ model() {
   if [ -n "${5:-}" ]; then printf '      reasoning_effort: %s\n' "$(quote "$5")"; fi
   if [ -n "${LLM_RPM:-}" ]; then printf '      rpm: %s\n' "$((LLM_RPM + 0))"; fi
   # LiteLLM passes the levels xhigh and max on only when the model declares
-  # them, otherwise they become high; Mistral takes none to max for DeepSeek V4.
+  # them, otherwise they become high; Mistral takes none to max for DeepSeek V4
+  # and low, high and max for GLM.
   case "$2" in
     *deepseek-v4*) printf '    model_info:\n      reasoning_effort_levels: [none, low, high, xhigh, max]\n' ;;
+    *glm-5*) printf '    model_info:\n      reasoning_effort_levels: [low, high, max]\n' ;;
   esac
 }
 

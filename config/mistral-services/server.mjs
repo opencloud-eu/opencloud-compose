@@ -10,8 +10,10 @@
 //
 // The browser talks to it with Mistral's SDK; this service decides what passes:
 //   - only the endpoints listed in ROUTES, everything else is 404
-//   - the model, the built-in tools and the reasoning effort come from the
-//     server's configuration, never from the request
+//   - the built-in tools and the reasoning effort come from the server's
+//     configuration, never from the request; the request may pick a model
+//     only from the server's list (MISTRAL_MODELS), anything else gets the
+//     first model of that list
 //   - nothing is stored at Mistral (conversations: store false)
 //   - the provider key is added here; the caller has to present the gateway
 //     key, which the OpenCloud proxy fills in for logged-in users
@@ -29,12 +31,34 @@ const PREFIX = (env.SERVICE_ROOT_PATH ?? '/llm/mistral').replace(/\/+$/, '');
 const UPSTREAM = (env.MISTRAL_API_BASE || 'https://api.mistral.ai').replace(/\/+$/, '');
 const GATEWAY_KEY = env.GATEWAY_KEY ?? '';
 const MISTRAL_KEY = env.MISTRAL_API_KEY ?? '';
-const MODEL = env.MISTRAL_MODEL || 'mistral-large-latest';
-// The model that researches, when it is to be another one.
-const SEARCH_MODEL = env.MISTRAL_SEARCH_MODEL || MODEL;
+// Reasoning effort of a model whose entry names none.
+const EFFORT = env.MISTRAL_EFFORT ?? '';
+
+/**
+ * The chat models a request may pick, each with the reasoning effort set for
+ * it: MISTRAL_MODELS, entries separated by commas or blanks, each
+ * `id:effort` ("zai-glm-5-4:max"). Without `:effort` an entry gets
+ * MISTRAL_EFFORT, with an empty one (`id:`) none. The first entry is the
+ * default. Without the list, MISTRAL_MODEL is the only model.
+ */
+function parseModels(list) {
+  const models = [];
+  for (const entry of (list ?? '').split(/[\s,]+/).filter(Boolean)) {
+    const colon = entry.indexOf(':');
+    const id = colon < 0 ? entry : entry.slice(0, colon);
+    const effort = colon < 0 ? EFFORT : entry.slice(colon + 1);
+    if (id && !models.some((model) => model.id === id)) models.push({id, effort});
+  }
+  return models;
+}
+
+const listed = parseModels(env.MISTRAL_MODELS);
+const MODELS = listed.length ? listed : [{id: env.MISTRAL_MODEL || 'mistral-large-latest', effort: EFFORT}];
+const DEFAULT_MODEL = MODELS[0];
+// The model that researches, when it is to be a fixed one; else the one the request picked.
+const SEARCH_MODEL = env.MISTRAL_SEARCH_MODEL || '';
 // Set to empty, the document service is switched off.
 const OCR_MODEL = env.MISTRAL_OCR_MODEL ?? 'mistral-ocr-latest';
-const EFFORT = env.MISTRAL_EFFORT ?? '';
 const WEB_SEARCH = !/^(|false|0|no|off)$/i.test((env.MISTRAL_WEB_SEARCH ?? 'true').trim());
 // Limit for the tokens of an answer; 0 or unset: none (the model's own). The
 // model's reasoning counts against it, so a low limit cuts answers off.
@@ -64,6 +88,11 @@ function copy(input, fields) {
   return Object.fromEntries(fields.filter((field) => input[field] !== undefined && input[field] !== null).map((field) => [field, input[field]]));
 }
 
+/** The model a request names, when it is on the list; else the default. */
+function pickModel(asked) {
+  return MODELS.find((model) => model.id === asked) ?? DEFAULT_MODEL;
+}
+
 /** The limit for an answer: what the caller asks for, at most the server's; nothing when neither names one. */
 function maxTokens(asked) {
   const wanted = Number.isFinite(asked) && asked >= 1 ? Math.floor(asked) : 0;
@@ -76,14 +105,15 @@ function chatRequest(input) {
   const {messages, stream, max_tokens: limit, tools} = object(input);
   if (!Array.isArray(messages) || !messages.length) throw new Refusal(400, 'messages must be a list');
   const functions = Array.isArray(tools) ? tools.filter((tool) => tool?.type === 'function') : [];
+  const model = pickModel(input.model);
   return {
-    model: MODEL,
+    model: model.id,
     messages,
     stream: stream === true,
     ...copy(input, ['temperature', 'top_p', 'stop', 'random_seed', 'response_format', 'presence_penalty', 'frequency_penalty']),
     ...maxTokens(limit),
     ...(functions.length ? {tools: functions, ...copy(input, ['tool_choice', 'parallel_tool_calls'])} : {}),
-    ...(EFFORT ? {reasoning_effort: EFFORT} : {}),
+    ...(model.effort ? {reasoning_effort: model.effort} : {}),
   };
 }
 
@@ -105,9 +135,13 @@ function conversationRequest(input) {
   const given = args && typeof args === 'object' ? args : {};
   const completion = {...maxTokens(given.max_tokens)};
   if (typeof given.temperature === 'number') completion.temperature = given.temperature;
-  if (EFFORT) completion.reasoning_effort = EFFORT;
+  // A fixed search model gets its effort from the list, or MISTRAL_EFFORT when it is not on it.
+  const model = SEARCH_MODEL
+    ? MODELS.find((entry) => entry.id === SEARCH_MODEL) ?? {id: SEARCH_MODEL, effort: EFFORT}
+    : pickModel(input.model);
+  if (model.effort) completion.reasoning_effort = model.effort;
   return {
-    model: SEARCH_MODEL,
+    model: model.id,
     inputs,
     ...(typeof instructions === 'string' ? {instructions} : {}),
     stream: stream === true,
@@ -201,7 +235,13 @@ async function handle(req, res) {
   const endpoint = `${req.method} ${path.slice(PREFIX.length)}`;
   // What is offered: the editor asks once and shows only that.
   if (endpoint === 'GET /v1/services') {
-    return send(res, 200, {services, model: MODEL, ...(MAX_TOKENS ? {max_tokens: MAX_TOKENS} : {})});
+    return send(res, 200, {
+      services,
+      model: DEFAULT_MODEL.id,
+      models: MODELS,
+      ...(SEARCH_MODEL ? {search_model: SEARCH_MODEL} : {}),
+      ...(MAX_TOKENS ? {max_tokens: MAX_TOKENS} : {}),
+    });
   }
   const route = ROUTES[endpoint];
   if (!route) return refuse(res, 404, 'not found');
@@ -226,7 +266,8 @@ const server = createServer((req, res) => {
 
 server.listen(PORT, () => {
   if (!GATEWAY_KEY) console.error('mistral-services: LLM_GATEWAY_KEY is not set in .env; every request is refused.');
-  const offered = services.length ? `offering ${services.join(', ')} with ${MODEL}` : 'offering nothing (LLM_MISTRAL_API_KEY is not set)';
+  const models = MODELS.map((model) => (model.effort ? `${model.id} (${model.effort})` : model.id)).join(', ');
+  const offered = services.length ? `offering ${services.join(', ')} with ${models}` : 'offering nothing (LLM_MISTRAL_API_KEY is not set)';
   console.log(`mistral-services: ${offered}, listening on ${PORT}`);
 });
 
