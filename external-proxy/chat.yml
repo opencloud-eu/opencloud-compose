@@ -1,0 +1,11 @@
+---
+# The chat behind a reverse proxy of your own, like external-proxy/opencloud.yml for OpenCloud. Add it
+# after chat/chat.yml instead of traefik/chat.yml. Route this domain to the port on localhost:
+#
+#   CHAT_DOMAIN  127.0.0.1:${CHAT_PORT:-9320}
+#
+# Allow uploads of at least 50 MB and requests that stay open for a minute.
+services:
+  chat-bridge:
+    ports:
+      - "127.0.0.1:${CHAT_PORT:-9320}:8080"

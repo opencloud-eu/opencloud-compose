@@ -26,6 +26,11 @@
       "matchPackageNames": ["postgres"],
       "matchManagers": ["docker-compose"],
       "allowedVersions": "/^17\\.\\d+-alpine$/"
+    },
+    {
+      "matchPackageNames": ["postgres"],
+      "matchFileNames": ["chat/**"],
+      "allowedVersions": "/^19\\.\\d+-alpine$/"
     }
   ],
   "docker-compose": {

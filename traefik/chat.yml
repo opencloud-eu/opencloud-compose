@@ -1,0 +1,14 @@
+---
+# Traefik route for chat/chat.yml: CHAT_DOMAIN goes to the chat bridge, which also passes the
+# requests of the Chat app on to the Matrix server.
+services:
+  chat-bridge:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_opencloud-net"
+      - "traefik.http.routers.chat.entrypoints=https"
+      - "traefik.http.routers.chat.rule=Host(`${CHAT_DOMAIN:-chat.opencloud.test}`)"
+      - "traefik.http.routers.chat.${TRAEFIK_SERVICES_TLS_CONFIG}"
+      - "traefik.http.routers.chat.service=chat"
+      - "traefik.http.routers.chat.middlewares=hsts-header"
+      - "traefik.http.services.chat.loadbalancer.server.port=8080"
