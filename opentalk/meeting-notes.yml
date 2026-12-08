@@ -1,0 +1,30 @@
+---
+# Shared meeting notes for OpenTalk: an Etherpad that the meeting opens next to the video, which
+# everybody in the meeting edits together and which can be saved as PDF. Optional, as the image is
+# large (it converts the notes with LibreOffice). Add it after opentalk/opentalk.yml, with its
+# Traefik routes:
+#
+#   COMPOSE_FILE=...:opentalk/opentalk.yml:traefik/opentalk.yml:opentalk/meeting-notes.yml:traefik/opentalk-meeting-notes.yml
+#
+# Domain: OPENTALK_PAD_DOMAIN. The notes of a meeting live as long as the container; keep them by
+# saving them as PDF in the meeting.
+services:
+  opentalk-controller:
+    environment:
+      # the controller creates the pads and gives every participant a session for them
+      OPENTALK_CTRL_ROOMSERVER__MODULES__MEETING_NOTES__BASE_URL: https://${OPENTALK_PAD_DOMAIN:-pad.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OPENTALK_CTRL_ROOMSERVER__MODULES__MEETING_NOTES__API_KEY: ${OPENTALK_PAD_API_KEY:-opentalk-pad-api-key-change-me}
+
+  opentalk-pad:
+    image: ${OPENTALK_PAD_DOCKER_IMAGE:-registry.heinlein.group/opentalk/etherpad}:${OPENTALK_PAD_DOCKER_TAG:-v2.0.4}
+    networks:
+      opencloud-net:
+    environment:
+      EP_APIKEY: ${OPENTALK_PAD_API_KEY:-opentalk-pad-api-key-change-me}
+      # behind Traefik, so session cookies get the secure flag
+      TRUST_PROXY: "true"
+      DEFAULT_PAD_TEXT: ${OPENTALK_PAD_DEFAULT_TEXT:-}
+      SUPPRESS_ERRORS_IN_PAD_TEXT: "true"
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
