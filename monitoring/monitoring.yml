@@ -7,3 +7,7 @@ services:
       # if OpenCloud runs as a single process, all  <debug>/metrics endpoints
       # will expose the same metrics, so it's sufficient to query one endpoint
       PROXY_DEBUG_ADDR: 0.0.0.0:9205
+      # when set, the debug endpoints (/metrics, /config) only answer requests
+      # that send this token as a bearer token, see README.md
+      # (passed on only when set, so that a token in proxy.yaml stays in effect)
+      PROXY_DEBUG_TOKEN:
