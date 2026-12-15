@@ -1,0 +1,4 @@
+networks:
+  proxy-shared:
+    external: true
+    name: ${EXTERNAL_PROXY_NETWORK_NAME}

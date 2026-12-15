@@ -1,0 +1,8 @@
+---
+services:
+  collabora:
+    networks:
+      - proxy-shared
+
+include:
+  - ./external-proxy/dockernet/docker-network.yml

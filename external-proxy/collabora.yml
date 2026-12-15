@@ -2,5 +2,5 @@
 services:
   collabora:
     ports:
-      # expose the collabora server on localhost
-      - "127.0.0.1:9980:9980"
+      # expose the collabora server on a particular IP, localhost by default
+      - "${BIND_IP_ADDRESS:127.0.0.1}:9980:9980"

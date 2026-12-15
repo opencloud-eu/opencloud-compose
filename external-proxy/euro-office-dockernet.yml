@@ -1,0 +1,8 @@
+---
+services:
+  euro-office:
+    networks:
+      - proxy-shared
+
+include:
+  - ./external-proxy/dockernet/docker-network.yml

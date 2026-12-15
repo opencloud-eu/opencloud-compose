@@ -1,0 +1,8 @@
+---
+services:
+  opencloud:
+    networks:
+      - proxy-shared
+
+include:
+  - ./external-proxy/dockernet/docker-network.yml

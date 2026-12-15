@@ -2,5 +2,5 @@
 services:
   euro-office:
     ports:
-      # expose the euro-office document server on localhost
-      - "127.0.0.1:9900:80"
+      # expose the euro-office document server on a particular IP, localhost by default
+      - "${BIND_IP_ADDRESS:127.0.0.1}:9900:80"
