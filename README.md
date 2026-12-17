@@ -206,7 +206,7 @@ The webdav service posts the source images to `http://thumbnails:9186`. The addi
 
 The OpenCloud image ships no libheif on purpose, so a heic, heif or avif is refused with `406 unreadable image`. imagor reads those formats. Enable it using either method:
 
-> **Version Requirement**: This setup needs OpenCloud 9.0.0 or newer and Docker Compose 2.24.4 or newer, which understands the `!override` tag.
+> **Version Requirement**: This setup needs OpenCloud 9.0.0 or newer and Docker Compose 2.24.4 or newer.
 
 Using `-f` flags:
 ```bash
