@@ -187,6 +187,7 @@ This setup includes:
 - Apache Tika for text extraction and metadata analysis from various file formats
 - Full text search functionality in the OpenCloud interface
 - Support for documents, PDFs, images, and other file types
+- Previews for documents and audio cover art over WebDAV. File listings do not announce them yet
 
 **Tika Image Variant:**
 By default, OpenCloud Compose uses the base variant of `apache/tika` which provides:
