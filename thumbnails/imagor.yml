@@ -35,8 +35,9 @@ services:
       OC_THUMBNAILS_ADDITIONAL_SOURCE_TYPES: ${THUMBNAILS_ADDITIONAL_SOURCE_TYPES:-image/heic,image/heif,image/avif,image/heic-sequence,image/heif-sequence}
     networks:
       imagor-net:
-    # replaces the thumbnails container, so opencloud must not wait for it
-    depends_on: !override
+    depends_on:
+      # replaced by imagor, so opencloud must not wait for it
+      thumbnails: !reset null
       imagor:
         condition: service_healthy
 
