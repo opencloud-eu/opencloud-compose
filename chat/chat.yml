@@ -1,0 +1,56 @@
+---
+# Team chat for OpenCloud Web (the Chat app, web-app-chat of the web extensions).
+#
+# The chats live on a Matrix server. Users are signed in there with their OpenCloud login by the
+# chat bridge, with the built-in IDP of OpenCloud and with Keycloak. Nobody is asked for a key.
+#
+# With a Matrix server of its own, which belongs to this OpenCloud only:
+#
+#     COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:chat/chat.yml:chat/matrix-server.yml:traefik/chat.yml
+#
+# With a Matrix server (Synapse) that you run already, leave out chat/matrix-server.yml and set
+# CHAT_MATRIX_URL and CHAT_MATRIX_REGISTRATION_SECRET.
+#
+# Domain: CHAT_DOMAIN, which the browsers of the users must reach. Set CHAT_SECRET to a long random
+# value (openssl rand -hex 32) and keep it: the keys of the encrypted chats are derived from it.
+# See "With Chat" in README.md.
+services:
+  opencloud:
+    environment:
+      # used in config/opencloud/csp.yaml to allow the Chat app of OpenCloud Web to call the chat
+      CHAT_DOMAIN: ${CHAT_DOMAIN:-chat.opencloud.test}
+      # the port of that address when it is not 443, as weboffice/*.yml set it for their domains
+      TRAEFIK_PORT_HTTPS: ${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+
+  # Signs OpenCloud users in at the Matrix server and passes the requests of the Chat app on to it,
+  # see config/chat/bridge.mjs.
+  chat-bridge:
+    image: ${CHAT_BRIDGE_DOCKER_IMAGE:-node}:${CHAT_BRIDGE_DOCKER_TAG:-24.23.0-alpine}
+    networks:
+      opencloud-net:
+    user: "1000:1000"
+    command: ["node", "/opt/chat/bridge.mjs"]
+    environment:
+      CHAT_PUBLIC_URL: https://${CHAT_DOMAIN:-chat.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      # required: without it the container stops with a message in its log
+      CHAT_SECRET: ${CHAT_SECRET:-}
+      OC_PUBLIC_URL: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      # asks OpenCloud who a user is, inside the container network
+      OC_INTERNAL_URL: http://opencloud:9200
+      # the Matrix server as this container reaches it: the one of chat/matrix-server.yml, or yours
+      SYNAPSE_URL: ${CHAT_MATRIX_URL:-http://chat-synapse:8008}
+      # only for a Matrix server of yours: registration_shared_secret of its homeserver.yaml
+      CHAT_MATRIX_REGISTRATION_SECRET: ${CHAT_MATRIX_REGISTRATION_SECRET:-}
+    volumes:
+      - ./config/chat/bridge.mjs:/opt/chat/bridge.mjs:ro
+    extra_hosts:
+      # for a Matrix server on this machine: CHAT_MATRIX_URL=http://host.docker.internal:8008
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/_chat/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always

@@ -244,6 +244,63 @@ COMPOSE_FILE=docker-compose.yml:yjs/yjs.yml:traefik/opencloud.yml
 
 The service keeps documents in memory only. All users of one file must reach the same instance, so run a single instance.
 
+### With Chat
+
+Add a team chat to OpenCloud Web: chats between people and groups, and a team with channels for every Space. Users need no second login, and chats between people are encrypted without anybody having to keep a key or verify a device.
+
+> **DNS Requirements**: This setup requires DNS entries for the main OpenCloud domain and the chat domain. Configure DNS A/AAAA records for your domains (e.g., `cloud.example.com`, `chat.example.com`) or use a wildcard DNS entry (`*.example.com`).
+
+Using `-f` flags:
+```bash
+docker compose -f docker-compose.yml -f traefik/opencloud.yml -f chat/chat.yml -f chat/matrix-server.yml -f traefik/chat.yml up -d
+```
+
+Or by setting in `.env`:
+```
+COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:chat/chat.yml:chat/matrix-server.yml:traefik/chat.yml
+```
+
+Set in `.env`:
+
+- `CHAT_DOMAIN`: the domain of the chat
+- `CHAT_SECRET`: a long random value, for example from `openssl rand -hex 32`
+- `CHAT_DB_PASSWORD`: the password of the chat database
+
+The Chat app itself is a web extension of OpenCloud Web: put the release of [web-app-chat](https://github.com/opencloud-eu/web-extensions/tree/main/packages/web-app-chat) into `config/opencloud/apps/chat`. The app expects the chat at the OpenCloud domain with `chat` as its first part (`chat.example.com` for `cloud.example.com`). For any other domain, tell the app in `config/opencloud/apps.yaml`:
+
+```yaml
+chat:
+  config:
+    url: https://messages.example.com
+```
+
+This setup includes:
+- The chat bridge (`config/chat/bridge.mjs`), which signs OpenCloud users in at the Matrix server and passes the requests of the Chat app on to it. It is the only chat service that is reachable from outside. It works with the built-in identity provider and with Keycloak, because it asks OpenCloud who a user is
+- A [Matrix](https://matrix.org) server (Synapse) that keeps the chats, with its database (PostgreSQL). It belongs to this OpenCloud only: no other Matrix servers, no registration, no sign-in with passwords
+- A team for every Space, with the members of the Space as its members
+
+> [!IMPORTANT]
+> Keep `CHAT_SECRET` and back it up together with the volumes. The keys of the encrypted chats are derived from it for each user, so the app can open the chats in every browser without asking for a key. So the chats are not end-to-end encrypted in the strict sense: whoever has `CHAT_SECRET` and the database can read them. If it is lost or changed, the existing encrypted messages can no longer be read in new browsers.
+
+> [!NOTE]
+> `CHAT_DOMAIN` is also the name of the Matrix server and cannot be changed once it has users. The channels of a team are not encrypted like the chats between people, so that new members can read what was written before they came.
+
+To keep the chats on a Matrix server (Synapse) that you run already, leave out `chat/matrix-server.yml` and set `CHAT_MATRIX_URL` and `CHAT_MATRIX_REGISTRATION_SECRET` instead of `CHAT_DB_PASSWORD`. OpenCloud users then get new accounts on that server and can write with the people who are on it. The server needs a few settings, which this command prints:
+
+```bash
+docker compose exec chat-bridge node /opt/chat/bridge.mjs --matrix-config
+```
+
+`https://<CHAT_DOMAIN>/_chat/check` tells whether the Matrix server is ready for the chat.
+
+Behind an [external proxy](#behind-external-proxy), use `external-proxy/chat.yml` instead of `traefik/chat.yml` and forward `CHAT_DOMAIN` to port 9320. Allow request bodies of 50 MB and requests that stay open for a minute.
+
+> **For local development only**: Add to `/etc/hosts`:
+> ```
+> 127.0.0.1 chat.opencloud.test
+> ```
+> With the self-signed certificate of Traefik, open `https://chat.opencloud.test/_chat/healthz` once and accept the certificate, as for `cloud.opencloud.test`.
+
 ### With Radicale
 
 Enable CalDAV (calendars, to-do lists) and CardDAV (contacts) server.
@@ -520,6 +577,7 @@ This repository uses a modular approach with multiple compose files:
 - `traefik/` - Traefik reverse proxy configurations
 - `external-proxy/` - Configuration for external reverse proxies
 - `radicale/` - Radicale configuration
+- `chat/` - Team chat (chat bridge and Matrix server)
 - `yjs/` - Yjs server configuration (collaborative editing)
 - `config/` - Configuration files for OpenCloud, Keycloak, and LDAP
 
