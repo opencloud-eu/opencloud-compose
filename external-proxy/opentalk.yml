@@ -1,0 +1,37 @@
+---
+# OpenTalk behind a reverse proxy of your own, like external-proxy/opencloud.yml for OpenCloud. Add it
+# after opentalk/opentalk.yml instead of traefik/opentalk.yml. Route these domains to the ports on
+# localhost, with websockets:
+#
+#   OPENTALK_DOMAIN             127.0.0.1:${OPENTALK_FRONTEND_PORT:-9310}
+#   OPENTALK_CONTROLLER_DOMAIN  127.0.0.1:${OPENTALK_CONTROLLER_PORT:-9311}
+#   OPENTALK_LIVEKIT_DOMAIN     127.0.0.1:${OPENTALK_LIVEKIT_PORT:-9312}
+#
+# The controller and opentalk-opencloud-init call OpenCloud, the identity provider and the meeting
+# notes by their public names. They reach them through the proxy on the host, which works also when
+# the public address of the server is behind NAT.
+x-opentalk-public-names: &public-names
+  extra_hosts:
+    - "${OC_DOMAIN:-cloud.opencloud.test}:host-gateway"
+    - "${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}:host-gateway"
+    - "${OPENTALK_DOMAIN:-talk.opencloud.test}:host-gateway"
+    - "${OPENTALK_CONTROLLER_DOMAIN:-talk-controller.opencloud.test}:host-gateway"
+    - "${OPENTALK_LIVEKIT_DOMAIN:-livekit.opencloud.test}:host-gateway"
+    - "${OPENTALK_PAD_DOMAIN:-pad.opencloud.test}:host-gateway"
+
+services:
+  opentalk-frontend:
+    ports:
+      - "127.0.0.1:${OPENTALK_FRONTEND_PORT:-9310}:8080"
+
+  opentalk-controller:
+    <<: *public-names
+    ports:
+      - "127.0.0.1:${OPENTALK_CONTROLLER_PORT:-9311}:11311"
+
+  opentalk-livekit:
+    ports:
+      - "127.0.0.1:${OPENTALK_LIVEKIT_PORT:-9312}:7880"
+
+  opentalk-opencloud-init:
+    <<: *public-names

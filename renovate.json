@@ -26,6 +26,11 @@
       "matchPackageNames": ["postgres"],
       "matchManagers": ["docker-compose"],
       "allowedVersions": "/^17\\.\\d+-alpine$/"
+    },
+    {
+      "matchPackageNames": ["postgres"],
+      "matchFileNames": ["opentalk/**"],
+      "allowedVersions": "/^17\\.\\d+-alpine$/"
     }
   ],
   "docker-compose": {

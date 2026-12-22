@@ -1,0 +1,15 @@
+---
+# Local testing only: makes the OpenTalk containers trust the certificate authority created by
+# opentalk/dev-certs.sh. Without it, they cannot reach Keycloak and OpenCloud over HTTPS when those
+# use self-signed certificates.
+services:
+  opentalk-controller:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/opentalk/ca-bundle.crt
+    volumes:
+      - ./certs/ca-bundle.crt:/etc/ssl/opentalk/ca-bundle.crt:ro
+  opentalk-opencloud-init:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/opentalk/ca-bundle.crt
+    volumes:
+      - ./certs/ca-bundle.crt:/etc/ssl/opentalk/ca-bundle.crt:ro

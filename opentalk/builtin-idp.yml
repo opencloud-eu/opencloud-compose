@@ -1,0 +1,84 @@
+---
+# OpenTalk with the built-in identity provider of OpenCloud, the default of opencloud-compose. Add it
+# after opentalk/opentalk.yml (see there). For Keycloak (idm/ldap-keycloak.yml), use
+# opentalk/keycloak.yml instead.
+#
+# - The meeting app is the client "OtFrontend" of the IDP: opentalk-idp-clients writes the client
+#   list of config/opentalk/idp-clients.yaml to idp.yaml in the OpenCloud config directory before
+#   OpenCloud starts. Users signed in to OpenCloud are signed in to meetings without asking.
+# - opentalk-oidc-adapter gives the controller the token introspection that the IDP does not offer
+#   (config/opentalk/oidc-adapter.mjs).
+# - The built-in IDP has no user search for the controller, so meeting invitations find the users
+#   who have used OpenTalk before.
+# - opentalk-opencloud-init creates the technical user of OpenTalk in OpenCloud with the admin account
+#   (OPENTALK_OPENCLOUD_ADMIN_USER, OPENTALK_OPENCLOUD_ADMIN_PASSWORD; defaults: admin and
+#   INITIAL_ADMIN_PASSWORD), unless it exists. Only the first start needs the admin password: you may
+#   instead create the user $OPENTALK_OPENCLOUD_USER with $OPENTALK_OPENCLOUD_PASSWORD yourself.
+services:
+  opencloud:
+    depends_on:
+      opentalk-idp-clients:
+        condition: service_completed_successfully
+
+  opentalk-idp-clients:
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.2.0}
+    # writes to the config directory of OpenCloud, whatever its owner
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/opentalk/idp-clients.sh"]
+    environment:
+      OPENTALK_URL: https://${OPENTALK_DOMAIN:-talk.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+    volumes:
+      - ./config/opentalk/idp-clients.sh:/opt/opentalk/idp-clients.sh:ro
+      - ./config/opentalk/idp-clients.yaml:/opt/opentalk/idp-clients.yaml:ro
+      - ${OC_CONFIG_DIR:-opencloud-config}:/etc/opencloud
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: "no"
+
+  opentalk-oidc-adapter:
+    image: ${OPENTALK_OIDC_ADAPTER_DOCKER_IMAGE:-node}:${OPENTALK_OIDC_ADAPTER_DOCKER_TAG:-24.20.0-alpine}
+    networks:
+      opencloud-net:
+    user: "1000:1000"
+    command: ["node", "/opt/opentalk/oidc-adapter.mjs"]
+    environment:
+      IDP_URL: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      IDP_INTERNAL_URL: http://opencloud:9200
+      ISSUER: http://opentalk-oidc-adapter:8080/idp
+      CLIENT_ID: OtBackend
+      CLIENT_SECRET: ${OPENTALK_OIDC_ADAPTER_SECRET:-opentalk-controller-secret}
+    volumes:
+      - ./config/opentalk/oidc-adapter.mjs:/opt/opentalk/oidc-adapter.mjs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      opencloud:
+        condition: service_started
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  opentalk-controller:
+    environment:
+      OPENTALK_CTRL_OIDC__AUTHORITY: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      # the controller checks tokens through the adapter
+      OPENTALK_CTRL_OIDC__CONTROLLER__AUTHORITY: http://opentalk-oidc-adapter:8080/idp
+      OPENTALK_CTRL_OIDC__CONTROLLER__CLIENT_SECRET: ${OPENTALK_OIDC_ADAPTER_SECRET:-opentalk-controller-secret}
+    depends_on:
+      opentalk-oidc-adapter:
+        condition: service_healthy
+
+  opentalk-frontend:
+    environment:
+      OIDC_ISSUER: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      ACCOUNT_MANAGEMENT_URL: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/account
+      CHANGE_PASSWORD_URL: https://${OC_DOMAIN:-cloud.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/account
+
+  opentalk-opencloud-init:
+    environment:
+      OPENTALK_IDP: builtin
+      OPENTALK_OPENCLOUD_ADMIN_USER: ${OPENTALK_OPENCLOUD_ADMIN_USER:-admin}
+      OPENTALK_OPENCLOUD_ADMIN_PASSWORD: ${OPENTALK_OPENCLOUD_ADMIN_PASSWORD:-${INITIAL_ADMIN_PASSWORD:-}}

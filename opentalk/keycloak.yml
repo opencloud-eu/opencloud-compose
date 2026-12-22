@@ -1,0 +1,55 @@
+---
+# OpenTalk with the openCloud realm of the Keycloak from idm/ldap-keycloak.yml as identity provider.
+# Add it after opentalk/opentalk.yml (see there). For the built-in IDP of OpenCloud, use
+# opentalk/builtin-idp.yml instead.
+#
+# The controller checks access tokens by token introspection at Keycloak and searches all users of
+# the realm for meeting invitations.
+services:
+  opentalk-controller:
+    environment:
+      OPENTALK_CTRL_OIDC__AUTHORITY: https://${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/realms/openCloud
+      OPENTALK_CTRL_OIDC__CONTROLLER__CLIENT_SECRET: ${OPENTALK_KEYCLOAK_CLIENT_SECRET:-opentalk-controller-secret}
+      OPENTALK_CTRL_USER_SEARCH__BACKEND: keycloak_webapi
+      OPENTALK_CTRL_USER_SEARCH__API_BASE_URL: https://${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/admin/realms/openCloud
+      OPENTALK_CTRL_USER_SEARCH__USERS_FIND_BEHAVIOR: from_user_search_backend
+    depends_on:
+      opentalk-keycloak-init:
+        condition: service_completed_successfully
+
+  opentalk-frontend:
+    environment:
+      OIDC_ISSUER: https://${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/realms/openCloud
+      CHANGE_PASSWORD_URL: https://${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/realms/openCloud/account
+      ACCOUNT_MANAGEMENT_URL: https://${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/realms/openCloud/account
+
+  opentalk-opencloud-init:
+    environment:
+      OPENTALK_IDP: keycloak
+      OIDC_ISSUER: https://${KEYCLOAK_DOMAIN:-keycloak.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}/realms/openCloud
+    depends_on:
+      opentalk-keycloak-init:
+        condition: service_completed_successfully
+
+  # Registers the OpenTalk clients and the technical user in the openCloud realm. Runs on every
+  # start and only changes what is missing or outdated.
+  opentalk-keycloak-init:
+    image: quay.io/keycloak/keycloak:26.8.2
+    networks:
+      opencloud-net:
+    entrypoint: ["/bin/bash", "/opt/opentalk/keycloak-init.sh"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-kcadmin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      OPENTALK_URL: https://${OPENTALK_DOMAIN:-talk.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OPENTALK_CONTROLLER_URL: https://${OPENTALK_CONTROLLER_DOMAIN:-talk-controller.opencloud.test}${TRAEFIK_PORT_HTTPS:+:}${TRAEFIK_PORT_HTTPS:-}
+      OPENTALK_KEYCLOAK_CLIENT_SECRET: ${OPENTALK_KEYCLOAK_CLIENT_SECRET:-opentalk-controller-secret}
+      OPENTALK_OPENCLOUD_USER: ${OPENTALK_OPENCLOUD_USER:-opentalk}
+      OPENTALK_OPENCLOUD_PASSWORD: ${OPENTALK_OPENCLOUD_PASSWORD:-OpenTalk-technical-user-change-me-1}
+    volumes:
+      - ./config/opentalk/keycloak-init.sh:/opt/opentalk/keycloak-init.sh:ro
+    depends_on:
+      - keycloak
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: on-failure

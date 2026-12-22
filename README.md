@@ -264,6 +264,64 @@ This setup includes:
 - Radicale as a CalDAV (calendars, to-do lists) and CardDAV (contacts) server
 - Users access to a Personal Calendar and Addressbook
 
+### With OpenTalk
+
+Add [OpenTalk](https://opentalk.eu) video meetings. OpenTalk uses the sign-in of OpenCloud, and a meeting can have a folder in OpenCloud that is shared with its participants.
+
+> **DNS Requirements**: This setup requires DNS entries for the main OpenCloud domain and three OpenTalk subdomains. Configure DNS A/AAAA records for your domains (e.g., `cloud.example.com`, `talk.example.com`, `talk-controller.example.com`, `livekit.example.com`) or use a wildcard DNS entry (`*.example.com`).
+
+Using `-f` flags:
+```bash
+docker compose -f docker-compose.yml -f traefik/opencloud.yml -f opentalk/opentalk.yml -f opentalk/builtin-idp.yml -f traefik/opentalk.yml up -d
+```
+
+Or by setting in `.env`:
+```
+COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:opentalk/opentalk.yml:opentalk/builtin-idp.yml:traefik/opentalk.yml
+```
+
+`opentalk/builtin-idp.yml` is for the built-in identity provider of OpenCloud. With [Keycloak](#with-keycloak-and-ldap-using-a-shared-user-directory), use `opentalk/keycloak.yml` instead:
+
+```
+COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:idm/ldap-keycloak.yml:traefik/ldap-keycloak.yml:opentalk/opentalk.yml:opentalk/keycloak.yml:traefik/opentalk.yml
+```
+
+Set in `.env`:
+
+- `OPENTALK_DOMAIN`, `OPENTALK_CONTROLLER_DOMAIN` and `OPENTALK_LIVEKIT_DOMAIN`
+- `OPENTALK_LIVEKIT_NODE_IP`: the public IP address of your server. Audio and video do not pass Traefik: browsers send them to this address directly, on port 7881/tcp and the ports 50000-50200/udp. Open these ports in your firewall.
+- the secrets listed under "OpenTalk Settings" in `.env.example`
+
+Users then open `https://talk.example.com` and sign in with their OpenCloud account.
+
+This setup includes:
+- The OpenTalk controller, the meeting web app and the LiveKit media server, with a database (PostgreSQL) and a storage for meeting files (Garage)
+- Single sign-on: the meeting app is a client of the identity provider that OpenCloud uses
+- Shared folders for meetings, owned by the OpenCloud account `opentalk`. With the built-in identity provider, the admin account creates that account on the first start (see `OPENTALK_OPENCLOUD_ADMIN_PASSWORD` in `.env.example`)
+
+> [!IMPORTANT]
+> Set the OpenTalk secrets in your `.env` file before the first start in production. The default values are intended for local development only, and the database and the storage keep the values they were created with.
+
+> [!NOTE]
+> The OpenTalk controller checks sign-ins by token introspection, which the built-in identity provider does not offer. `opentalk-oidc-adapter` (`config/opentalk/oidc-adapter.mjs`) adds it, reachable only inside the container network. `opentalk-idp-clients` registers the meeting app in `idp.yaml` of the OpenCloud config directory. An `idp.yaml` of your own is kept: add the client `OtFrontend` from `config/opentalk/idp-clients.yaml` to it yourself.
+
+To add shared meeting notes (Etherpad), which can be saved as PDF, add `opentalk/meeting-notes.yml` and `traefik/opentalk-meeting-notes.yml` to the compose files. This needs one more DNS entry (e.g., `pad.example.com`), set as `OPENTALK_PAD_DOMAIN`, and `OPENTALK_PAD_API_KEY`.
+
+Behind an [external proxy](#behind-external-proxy), use `external-proxy/opentalk.yml` and `external-proxy/opentalk-meeting-notes.yml` instead of the Traefik files. Forward the domains to these ports, with WebSocket support:
+- OpenTalk (`OPENTALK_DOMAIN`): 9310
+- OpenTalk controller (`OPENTALK_CONTROLLER_DOMAIN`): 9311
+- LiveKit (`OPENTALK_LIVEKIT_DOMAIN`): 9312
+- Meeting notes (`OPENTALK_PAD_DOMAIN`): 9313
+
+> **For local development only**: Add to `/etc/hosts`:
+> ```
+> 127.0.0.1 talk.opencloud.test
+> 127.0.0.1 talk-controller.opencloud.test
+> 127.0.0.1 livekit.opencloud.test
+> 127.0.0.1 pad.opencloud.test
+> ```
+> The OpenTalk controller does not accept self-signed certificates. Run `sh opentalk/dev-certs.sh` to create a local certificate authority and a certificate for `*.opencloud.test`, set `TRAEFIK_SERVICES_TLS_CONFIG="tls=true"` and add `opentalk/dev-ca.yml` to the compose files.
+
 ### With Monitoring
 
 Enable monitoring capabilities with metrics endpoints using either method:
@@ -520,8 +578,9 @@ This repository uses a modular approach with multiple compose files:
 - `traefik/` - Traefik reverse proxy configurations
 - `external-proxy/` - Configuration for external reverse proxies
 - `radicale/` - Radicale configuration
+- `opentalk/` - OpenTalk video meetings
 - `yjs/` - Yjs server configuration (collaborative editing)
-- `config/` - Configuration files for OpenCloud, Keycloak, and LDAP
+- `config/` - Configuration files for OpenCloud, Keycloak, LDAP, and OpenTalk
 
 ## Advanced Usage
 

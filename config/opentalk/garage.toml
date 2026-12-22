@@ -1,0 +1,11 @@
+# Garage S3 storage for OpenTalk meeting assets (single node).
+# The RPC secret, the access key and the bucket are set by environment variables in opentalk/opentalk.yml.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "[::]:3901"
+
+[s3_api]
+api_bind_addr = "[::]:3900"
+s3_region = "garage"

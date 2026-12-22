@@ -1,0 +1,41 @@
+---
+# Traefik routes for opentalk/opentalk.yml.
+services:
+  traefik:
+    networks:
+      opencloud-net:
+        aliases:
+          # lets the controller reach the frontend, Keycloak and LiveKit by their public names
+          - ${OPENTALK_DOMAIN:-talk.opencloud.test}
+          - ${OPENTALK_CONTROLLER_DOMAIN:-talk-controller.opencloud.test}
+          - ${OPENTALK_LIVEKIT_DOMAIN:-livekit.opencloud.test}
+
+  opentalk-frontend:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.opentalk.entrypoints=https"
+      - "traefik.http.routers.opentalk.rule=Host(`${OPENTALK_DOMAIN:-talk.opencloud.test}`)"
+      - "traefik.http.routers.opentalk.${TRAEFIK_SERVICES_TLS_CONFIG}"
+      - "traefik.http.routers.opentalk.service=opentalk"
+      - "traefik.http.routers.opentalk.middlewares=hsts-header"
+      - "traefik.http.services.opentalk.loadbalancer.server.port=8080"
+
+  opentalk-controller:
+    labels:
+      - "traefik.enable=true"
+      # API and signaling websocket for the meeting frontend
+      - "traefik.http.routers.opentalk-controller.entrypoints=https"
+      - "traefik.http.routers.opentalk-controller.rule=Host(`${OPENTALK_CONTROLLER_DOMAIN:-talk-controller.opencloud.test}`)"
+      - "traefik.http.routers.opentalk-controller.${TRAEFIK_SERVICES_TLS_CONFIG}"
+      - "traefik.http.routers.opentalk-controller.service=opentalk-controller"
+      - "traefik.http.routers.opentalk-controller.middlewares=hsts-header"
+      - "traefik.http.services.opentalk-controller.loadbalancer.server.port=11311"
+
+  opentalk-livekit:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.opentalk-livekit.entrypoints=https"
+      - "traefik.http.routers.opentalk-livekit.rule=Host(`${OPENTALK_LIVEKIT_DOMAIN:-livekit.opencloud.test}`)"
+      - "traefik.http.routers.opentalk-livekit.${TRAEFIK_SERVICES_TLS_CONFIG}"
+      - "traefik.http.routers.opentalk-livekit.service=opentalk-livekit"
+      - "traefik.http.services.opentalk-livekit.loadbalancer.server.port=7880"
