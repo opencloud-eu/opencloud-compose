@@ -1,0 +1,7 @@
+services:
+  keycloak:
+    networks:
+      - proxy-shared
+
+include:
+  - ./external-proxy/dockernet/docker-network.yml
