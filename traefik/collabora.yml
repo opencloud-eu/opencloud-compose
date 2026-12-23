@@ -1,6 +1,24 @@
 ---
 services:
+  opencloud:
+    environment:
+      # serve the collaboration HTTP service on the docker network so that
+      # traefik can route the direct font access of collabora to it
+      COLLABORATION_HTTP_ADDR: "0.0.0.0:9300"
+    labels:
+      # internal route for direct font access to the collaboration service;
+      # only reachable on the internal entrypoint (not published to the host)
+      # and limited to reading the font list and the font files
+      - "traefik.http.routers.collab-fonts.entrypoints=internal"
+      - "traefik.http.routers.collab-fonts.rule=Host(`${OC_DOMAIN:-cloud.opencloud.test}`) && Method(`GET`) && PathPrefix(`/collaboration/fonts`) && !PathPrefix(`/collaboration/fonts/manage`) && !PathPrefix(`/collaboration/fonts/preview`)"
+      - "traefik.http.routers.collab-fonts.${TRAEFIK_SERVICES_TLS_CONFIG}"
+      - "traefik.http.routers.collab-fonts.service=collab-fonts"
+      - "traefik.http.services.collab-fonts.loadbalancer.server.port=9300"
   traefik:
+    environment:
+      # internal (non-published) entrypoint for the direct font access to the
+      # collaboration service; reachable only by containers on opencloud-net
+      - "TRAEFIK_CUSTOM_ARGS=${TRAEFIK_CUSTOM_ARGS:-} --entryPoints.internal.address=:${COLLABORATION_FONT_PORT:-7443}"
     networks:
       opencloud-net:
         aliases:
