@@ -323,3 +323,12 @@ type = none
 # When returning a free-busy report, limit the number of returned
 # occurences per event to prevent DOS attacks.
 #max_freebusy_occurrence = 10000
+
+[sharing]
+
+# Map-based sharing between users, used by web apps such as OpenCloud Planner.
+# Switched on with RADICALE_SHARING_TYPE in .env (passed as --sharing-type);
+# with the default "none" the options below have no effect.
+collection_by_map = true
+permit_create_map = true
+permit_properties_overlay = true
