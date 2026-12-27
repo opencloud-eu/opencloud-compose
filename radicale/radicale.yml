@@ -7,6 +7,12 @@ services:
   radicale:
     image: ${RADICALE_DOCKER_IMAGE:-opencloudeu/radicale}:${RADICALE_DOCKER_TAG:-v3.9.3}
     user: ${OC_CONTAINER_UID_GID:-1000:1000}
+    command:
+      - --hosts
+      - 0.0.0.0:5232,[::]:5232
+      # "none" switches sharing off, "csv" stores shares in a csv file
+      - --sharing-type
+      - ${RADICALE_SHARING_TYPE:-none}
     networks:
       opencloud-net:
     logging:
