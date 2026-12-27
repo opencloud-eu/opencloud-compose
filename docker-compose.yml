@@ -106,6 +106,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=256m
+      - /etc/opencloud
+      - /var/lib/opencloud
     cap_drop:
       - ALL
     security_opt:
