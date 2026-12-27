@@ -1,7 +1,7 @@
 ---
 services:
   imagor:
-    image: ${IMAGOR_DOCKER_IMAGE:-shumc/imagor}:${IMAGOR_DOCKER_TAG:-1.10.7}
+    image: ${IMAGOR_DOCKER_IMAGE:-ghcr.io/cshum/imagor}${IMAGOR_DOCKER_VARIANT:+-}${IMAGOR_DOCKER_VARIANT:-}:${IMAGOR_DOCKER_TAG:-1.10.7}
     environment:
       IMAGOR_UNSAFE: "true"
       UPLOAD_LOADER_ENABLE: "true"
@@ -32,7 +32,7 @@ services:
   opencloud:
     environment:
       WEBDAV_THUMBNAILS_GENERATOR_URL: http://imagor:8000
-      OC_THUMBNAILS_ADDITIONAL_SOURCE_TYPES: ${THUMBNAILS_ADDITIONAL_SOURCE_TYPES:-image/heic,image/heif,image/avif,image/heic-sequence,image/heif-sequence}
+      OC_THUMBNAILS_ADDITIONAL_SOURCE_TYPES: ${THUMBNAILS_ADDITIONAL_SOURCE_TYPES:-image/heic,image/heif,image/avif,image/heic-sequence,image/heif-sequence}${IMAGOR_DOCKER_VARIANT:+,image/vnd.microsoft.icon,image/x-icon,image/vnd.adobe.photoshop}
     networks:
       imagor-net:
     depends_on:

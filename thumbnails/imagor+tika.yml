@@ -1,0 +1,55 @@
+---
+services:
+  imagor:
+    extends:
+      file: thumbnails/imagor.yml
+      service: imagor
+
+  tika:
+    extends:
+      file: search/tika.yml
+      service: tika
+    environment:
+      TIKA_PRESETS: thumbnail
+
+  opencloud:
+    environment:
+      WEBDAV_THUMBNAILS_GENERATOR_URL: http://imagor:8000
+      WEBDAV_TIKA_URL: http://tika:9998
+      # The types after the variables are the ones OpenCloud sends to Tika, which it
+      # does not announce by itself. docx and xlsx are only announced with a Tika
+      # variant, the base image returns no thumbnail for them. Keep the types in
+      # step with DefaultTikaTypes in services/webdav/pkg/thumbnail/tika.go of
+      # opencloud.
+      OC_THUMBNAILS_ADDITIONAL_SOURCE_TYPES: "${THUMBNAILS_ADDITIONAL_SOURCE_TYPES:-image/heic,image/heif,image/avif,image/heic-sequence,image/heif-sequence}\
+        ${IMAGOR_DOCKER_VARIANT:+,image/vnd.microsoft.icon,image/x-icon,image/vnd.adobe.photoshop,application/x-msdownload},\
+        application/pdf,application/epub+zip,application/vnd.ms-xpsdocument,\
+        application/msword,application/vnd.ms-powerpoint,application/vnd.ms-excel,\
+        application/vnd.openxmlformats-officedocument.presentationml.presentation,\
+        application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,\
+        application/vnd.oasis.opendocument.presentation,\
+        application/vnd.apple.pages,application/vnd.apple.numbers,application/vnd.apple.keynote,\
+        application/vnd.geogebra.file,\
+        audio/x-flac,audio/x-m4a,audio/x-m4b,\
+        image/x-adobe-dng,image/x-canon-cr2,image/x-canon-crw,image/x-epson-erf,image/x-fuji-raf,\
+        image/x-kodak-dcr,image/x-kodak-kdc,image/x-minolta-mrw,image/x-nikon-nef,image/x-nikon-nrw,\
+        image/x-olympus-orf,image/x-panasonic-raw,image/x-panasonic-rw2,image/x-pentax-pef,\
+        image/x-sigma-x3f,image/x-sony-arw,image/x-sony-sr2,image/x-sony-srf\
+        ${TIKA_DOCKER_VARIANT:+,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet}"
+    networks:
+      imagor-net:
+    depends_on:
+      thumbnails: !reset null
+      imagor:
+        condition: service_healthy
+      tika:
+        condition: service_healthy
+
+  thumbnails:
+    extends:
+      file: thumbnails/imagor.yml
+      service: thumbnails
+
+networks:
+  imagor-net:
+    internal: true
