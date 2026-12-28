@@ -297,9 +297,11 @@ Access metrics endpoints:
 
 ### Behind External Proxy
 
-If you already have a reverse proxy (Nginx, Caddy, etc.), use either method:
+If you already have a reverse proxy (Nginx, Caddy, etc.), you can use it instead of the default traefik implementation.
 
 > **DNS Requirements**: When using an external proxy, you need to configure your external proxy to handle DNS and SSL termination. Ensure your DNS entries point to your external proxy server, and configure your proxy to forward requests to the exposed OpenCloud ports.
+
+To deploy the containers, you can use either method:
 
 Using `-f` flags:
 ```bash
@@ -311,11 +313,7 @@ Or by setting in `.env`:
 COMPOSE_FILE=docker-compose.yml:weboffice/collabora.yml:external-proxy/opencloud.yml:external-proxy/collabora.yml
 ```
 
-This exposes the necessary ports:
-- OpenCloud: 9200
-- Collabora: 9980
-
-The WOPI server runs inside the OpenCloud process and is served on the OpenCloud port (9200) under the `/wopi` and `/collaboration` paths, so no separate port needs to be exposed for it.
+The WOPI server runs inside the OpenCloud process and is served on the OpenCloud portmunder the `/wopi` and `/collaboration` paths, so no separate port needs to be exposed for it.
 
 To use Euro Office instead of Collabora behind an external proxy, swap the web office compose files:
 
@@ -328,14 +326,29 @@ Or by setting in `.env`:
 COMPOSE_FILE=docker-compose.yml:weboffice/euro-office.yml:external-proxy/opencloud.yml:external-proxy/euro-office.yml
 ```
 
-This exposes the necessary ports:
+#### External proxy network reachability
+
+Based on where the reverse proxy is hosted, you can choose different variants for the container reachability and port exposure. For each *service* (i.e. collabora, euro-office, keycloak, etc.), you can use:
+
+- Internal docker networking
+- Binding the containers to an IP address
+- Expose the port to all addresses (0.0.0.0). ***Not recommended unless you know what you are doing***
+
+In particular, under the *external-proxy* folder, you will find:
+* **service**-dockernet.yml, to use internal docker networking. To use this, you must set the environment variable "EXTERNAL_PROXY_NETWORK_NAME" with the name of the docker network. You can find the exact name using `docker network ls`
+* **service**.yml, to bind to an IP address. By default, it binds to localhost (127.0.0.1). If you wish to bind to another address, you can set the environment variable "BIND_IP_ADDRESS"
+* **service**-exposed.yml, which binds to all IP addresses.
+
+In the last two options, this exposes the necessary ports for each selected service. Some examples are:
 - OpenCloud: 9200
+- Collabora: 9980
 - Euro Office: 9900
 
 As with Collabora, the WOPI server is served on the OpenCloud port (9200) under the `/wopi` and `/collaboration` paths and needs no separate port.
+Lastly, remember that Collabora and Euro Office are ***mutually exclusive*** (you cannot run both at the same time),
 
 > [!WARNING]
-> `external-proxy/euro-office.yml` binds the exposed ports to `127.0.0.1` only. If your external proxy runs on a different host, use `external-proxy/euro-office-exposed.yml`, which binds to all interfaces (`0.0.0.0`). Only expose these ports when you know what you are doing.
+> `external-proxy/**service**-exposes.yml` binds to all interfaces (`0.0.0.0`): it should only be used if your external proxy is on a different host. Only expose these ports when you know what you are doing.
 
 **Please note:**
 If you're using **Nginx Proxy Manager (NPM)**, you **should NOT** activate **"Block Common Exploits"** for the Proxy Host.
@@ -468,6 +481,8 @@ Key variables:
 | `TRAEFIK_ACME_MAIL`           | Email Address for the Let's Encrypt ACME challenge    | example@example.org          |
 | `TRAEFIK_SERVICES_TLS_CONFIG` | Tell traefik and the services which TLS config to use | tls.certresolver=letsencrypt |
 | `TRAEFIK_CERTS_DIR`           | Directory for custom certificates.                    | ./certs                      |
+| `BIND_IP_ADDRESS`             | IP address binded when using an external proxy        | 127.0.0.1 (localhost)                |
+| `EXTERNAL_PROXY_NETWORK_NAME` | Name of the docker network connected to the external reverse proxy |                       | 
 
 See `.env.example` for all available options and their documentation.
 

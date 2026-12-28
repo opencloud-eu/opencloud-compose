@@ -2,6 +2,6 @@
 services:
   keycloak:
     ports:
-      # expose the keycloak server on localhost
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:8080:8080"
+      # expose the keycloak server on a particular IP, localhost by default
+      - "${BIND_IP_ADDRESS:127.0.0.1}:9000:9000"
+      - "${BIND_IP_ADDRESS:127.0.0.1}:8080:8080"
