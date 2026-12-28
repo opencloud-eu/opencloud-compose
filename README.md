@@ -16,6 +16,7 @@ OpenCloud Compose offers a modular approach to deploying OpenCloud with several 
 - **Keycloak and LDAP** integration for centralized identity management
 - **Full text search** with Apache Tika for content extraction and metadata analysis
 - **HEIC, HEIF and AVIF previews** with imagor
+- **Document, audio cover and camera raw previews** with imagor and Apache Tika
 - **Monitoring** with metrics endpoints for observability and performance monitoring
 - **Radicale** integration for Calendar and Contacts
 - **ClamAV** antivirus scanning with ClamAV
@@ -226,7 +227,19 @@ This setup includes:
 Set `THUMBNAILS_ADDITIONAL_SOURCE_TYPES` in `.env` to announce previews for further formats imagor reads.
 
 **ImageMagick Variant:**
-libvips does not read PSD, XCF, BMP and some legacy formats. The `ghcr.io/cshum/imagor-magick` image adds ImageMagick for those. It is slower, needs more memory and widens the attack surface, so imagor recommends the standard image for most setups. To use it anyway, set `IMAGOR_DOCKER_IMAGE=ghcr.io/cshum/imagor-magick` in your `.env` file and add the mime types to `THUMBNAILS_ADDITIONAL_SOURCE_TYPES`.
+libvips does not read ICO, PSD and some legacy formats. Set `IMAGOR_DOCKER_VARIANT=magick` in your `.env` file to use the `ghcr.io/cshum/imagor-magick` image, which adds ImageMagick for those and announces previews for ICO and PSD files. It is slower, needs more memory and widens the attack surface, so imagor recommends the standard image for most setups.
+
+### With imagor and Tika Previews
+
+`thumbnails/imagor+tika.yml` adds previews for documents, audio cover art and camera raws to the imagor setup. Use it instead of `thumbnails/imagor.yml`:
+
+```
+COMPOSE_FILE=docker-compose.yml:thumbnails/imagor+tika.yml:traefik/opencloud.yml
+```
+
+It needs OpenCloud 9.3.0, Tika 4.2.0 and Docker Compose 2.24.4 or newer. Tika only makes previews here, add `search/tika.yml` for the full text search. Previews for docx and xlsx files need `TIKA_DOCKER_VARIANT=full`.
+
+With `IMAGOR_DOCKER_VARIANT=magick` it also makes previews for EXE and DLL files, from their icon.
 
 ### With the Yjs Server
 
@@ -457,7 +470,7 @@ Key variables:
 | `TIKA_DOCKER_IMAGE`           | Apache Tika Docker image                              | apache/tika                  |
 | `TIKA_DOCKER_TAG`             | Apache Tika Docker tag                                | (pinned version)             |
 | `TIKA_DOCKER_VARIANT`         | Apache Tika image variant, `full` for the full image  | (base variant)               |
-| `IMAGOR_DOCKER_IMAGE`         | imagor Docker image                                   | shumc/imagor                 |
+| `IMAGOR_DOCKER_IMAGE`         | imagor Docker image                                   | ghcr.io/cshum/imagor         |
 | `IMAGOR_DOCKER_TAG`           | imagor Docker tag                                     | (pinned version)             |
 | `KEYCLOAK_DOMAIN`             | Keycloak domain                                       | keycloak.opencloud.test      |
 | `KEYCLOAK_ADMIN`              | Keycloak admin username                               | kcadmin                      |
@@ -514,7 +527,7 @@ This repository uses a modular approach with multiple compose files:
 - `weboffice/` - Web office integrations (Collabora Online)
 - `storage/` - Storage backend configurations (decomposeds3)
 - `search/` - Search and content analysis services (Apache Tika)
-- `thumbnails/` - Preview generator (imagor)
+- `thumbnails/` - Preview generators (imagor, Apache Tika)
 - `monitoring/` - Monitoring and metrics configurations
 - `idm/` - Identity management configurations (Keycloak & LDAP)
 - `traefik/` - Traefik reverse proxy configurations
