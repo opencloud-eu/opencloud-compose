@@ -1,5 +1,13 @@
 ---
 services:
+  opencloud:
+    environment:
+      # bind the collaboration service to all interfaces, so that the
+      # external proxy can route the direct font access of collabora to it
+      COLLABORATION_HTTP_ADDR: "0.0.0.0:9300"
+    ports:
+      # expose the collaboration service on localhost
+      - "127.0.0.1:9300:9300"
   collabora:
     ports:
       # expose the collabora server on localhost
