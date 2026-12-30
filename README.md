@@ -290,6 +290,26 @@ Access metrics endpoints:
 - OpenCloud metrics: `http://localhost:9205/metrics`
 - Collaboration metrics: `http://localhost:9304/metrics`
 
+To keep these endpoints to Prometheus, set a token in `.env`:
+```
+PROXY_DEBUG_TOKEN=<a long random string, e.g. the output of openssl rand -hex 32>
+```
+
+OpenCloud then answers `/metrics` and `/config` on port 9205 only when the request sends the token as a bearer token. Give Prometheus the same token in its scrape configuration:
+```yaml
+scrape_configs:
+  - job_name: opencloud
+    authorization:
+      credentials: <the value of PROXY_DEBUG_TOKEN>
+    static_configs:
+      - targets: ["opencloud:9205"]
+```
+
+To check the token by hand:
+```bash
+curl -H "Authorization: Bearer <the value of PROXY_DEBUG_TOKEN>" http://localhost:9205/metrics
+```
+
 > **Note**: The monitoring configuration uses an external network `opencloud-net`. You need to create this network manually before starting the services:
 > ```bash
 > docker network create opencloud-net
